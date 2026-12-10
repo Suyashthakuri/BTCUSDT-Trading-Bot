@@ -1,0 +1,6 @@
+# Keep the model files byte-for-byte identical on every machine (no line-ending conversion)
+trading_desk/mr_model.txt -text
+trading_desk/range_model_*.txt -text
+*.joblib binary
+*.parquet binary
+*.png binary
