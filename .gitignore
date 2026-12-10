@@ -1,0 +1,6 @@
+# Python cache files (rebuilt automatically)
+__pycache__/
+*.pyc
+
+# Secrets never go in the repository (the Telegram token lives in environment variables)
+.env

@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trading Desk</title>
+<style>
+/* VOICE work: a trader's live desk screen, dark like an exchange terminal
+   IDEA the exchange chart with the desk's two notes pinned beside it: the range, and the breakout ticket
+   PICTURE live 15m candles with the range, zones, trigger levels and the open trade drawn on
+   COLOUR terminal navy #131722, teal #12a5b8 range, green/coral for long/short, amber trigger levels
+   TYPE system UI (runs offline inside VS Code)
+   LAYOUT tabs on top; chart left, cards right; stacks under 900px */
+:root{--bg:#0f131c;--panel:#161b26;--line:#252c3a;--ink:#e6e9ef;--mut:#8b93a6;--teal:#12a5b8;--win:#16a37a;--loss:#ff6f59;--amb:#f0b90b}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 -apple-system,"Segoe UI",Roboto,Inter,sans-serif}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+header{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line)}
+h1{font-size:18px;margin:0;font-weight:650;letter-spacing:-.01em}
+#upd{color:var(--mut);font-size:12px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.tab{background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:7px 12px;min-height:38px;cursor:pointer;font:inherit;display:flex;gap:8px;align-items:center}
+.tab[aria-pressed=true]{border-color:var(--teal);box-shadow:inset 0 0 0 1px var(--teal)}
+.chip{font-size:11px;padding:1px 6px;border-radius:99px;background:#252c3a;color:var(--mut)}
+.chip.r{background:rgba(18,165,184,.18);color:#6fd6e4}.chip.l{background:rgba(22,163,122,.2);color:#5fd9ad}.chip.s{background:rgba(255,111,89,.2);color:#ff9b8a}
+main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;padding:14px 16px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+#chartwrap{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+#chartbar{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 12px;border-bottom:1px solid var(--line);font-size:13px}
+#chart{height:min(70vh,660px);min-height:420px;position:relative}
+.tf{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;margin-left:10px;vertical-align:middle}
+.tf button{background:transparent;border:0;color:var(--mut);font:inherit;font-size:12px;padding:4px 10px;min-height:28px;cursor:pointer}
+.tf button[aria-pressed=true]{background:rgba(18,165,184,.2);color:#6fd6e4}
+.bar{height:6px;border-radius:3px;background:var(--loss);overflow:hidden;margin-top:3px}.bar i{display:block;height:100%;background:var(--win)}
+#nochart{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut)}
+.key{display:flex;flex-wrap:wrap;gap:4px 14px;padding:8px 12px;border-top:1px solid var(--line);font-size:12px;color:var(--mut)}
+.sw{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:5px}
+.cards{display:grid;gap:12px;align-content:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card h2{font-size:13px;margin:0 0 8px;color:var(--mut);font-weight:600}
+.big{font-size:20px;font-weight:650;letter-spacing:-.01em;margin-bottom:4px}
+.kv{display:grid;grid-template-columns:auto auto;gap:3px 12px;margin:6px 0 0}
+.kv dt{color:var(--mut)}.kv dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.kv dd.wrap{white-space:normal}
+.note{color:var(--mut);font-size:12px;margin:8px 0 0}
+.go{border-left:3px solid var(--win);padding-left:10px}.go.s{border-color:var(--loss)}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+td,th{padding:5px 4px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+th{color:var(--mut);font-weight:500}td:first-child,th:first-child{text-align:left}
+.feed{max-height:340px;overflow:auto;display:grid;gap:8px}
+.feed div{white-space:pre-wrap;font-size:12.5px;border-left:2px solid var(--line);padding-left:8px}
+.feed time{display:block;color:var(--mut);font-size:11px}
+.pos{color:var(--win)}.neg{color:var(--loss)}.amb{color:var(--amb)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Trading desk</h1><span id="upd">Waiting for the first update…</span>
+  <div class="tabs" id="tabs" role="group" aria-label="Coin"></div>
+</header>
+<main>
+  <section>
+    <div id="chartwrap">
+      <div id="chartbar"><span><strong id="ctitle">BTCUSDT · 15m</strong><span class="tf" id="tf" role="group" aria-label="Timeframe"><button data-tf="5m" aria-pressed="false">5m</button><button data-tf="15m" aria-pressed="true">15m</button></span></span><span id="cprice" class="note" style="margin:0"></span></div>
+      <div id="chart"><div id="nochart">Loading chart…</div></div>
+      <div class="key">
+        <span><span class="sw" style="background:var(--teal)"></span>range top / bottom / middle</span>
+        <span><span class="sw" style="background:var(--amb)"></span>range breakout levels</span>
+        <span><span class="sw" style="background:#8b93a6"></span>Strategy 2 triggers (24h, Asia)</span>
+        <span><span class="sw" style="background:#e0a3ff"></span>prev day / prev week high-low (Strategy 1 levels)</span>
+        <span><span class="sw" style="background:#f7d774"></span>S1 W/M neckline (forming)</span>
+        <span><span class="sw" style="background:#5b8def"></span>entry</span><span><span class="sw" style="background:var(--loss)"></span>stop</span>
+        <span><span class="sw" style="background:linear-gradient(90deg,var(--win) 50%,var(--loss) 50%)"></span>delta per candle (taker buys − sells)</span>
+        <span><span class="sw" style="background:#c9a7ff"></span>CVD (running delta)</span>
+      </div>
+    </div>
+    <div class="card" style="margin-top:14px"><h2>Alerts</h2><div class="feed" id="feed"></div></div>
+  </section>
+  <aside class="cards">
+    <div class="card" id="rg"><h2>1 · Range</h2><div class="note">Waiting for data.</div></div>
+    <div class="card" id="mr"><h2>2 · Strategy 1 · Mean reversion (W / M)</h2><div class="note">Waiting for data.</div></div>
+    <div class="card" id="bo"><h2>3 · Strategy 2 · Breakout</h2><div class="note">Waiting for data.</div></div>
+    <div class="card" id="of"><h2>Order flow</h2><div class="note">Waiting for data.</div></div>
+  </aside>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const DEC={BTCUSDT:0,ETHUSDT:2,SOLUSDT:2};
+let DATA=null,coin=new URLSearchParams(location.search).get("coin")||"BTCUSDT",chart=null,cs=null,ds=null,cv=null,lines=[],fitted={};
+const UNIT=s=>s.replace("USDT","");
+const fv=(v,s)=>(v>0?"+":v<0?"−":"")+Math.abs(v).toLocaleString("en-US",{maximumFractionDigits:s==="BTCUSDT"?1:0})+" "+UNIT(s);
+const flow=K=>K.filter(k=>k.length>6).map(k=>({t:k[0],c:k[4],v:k[5],d:2*k[6]-k[5]}));
+// VS Code's Simple Browser can block storage: never let that stop the page
+const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+let tf=new URLSearchParams(location.search).get("tf")||store.get("desk_tf")||"15m";if(!["5m","15m"].includes(tf))tf="15m";const K5={},TFM={"5m":5,"15m":15};
+const candles=()=>tf==="15m"?DATA.coins[coin].candles:(K5[coin]||[]);
+async function load5(){if(tf!=="5m")return;try{const r=await fetch(`klines?sym=${coin}&tf=5m&_=${Date.now()}`);const j=await r.json();
+    if(!r.ok||!Array.isArray(j))throw new Error(j.error||r.status);K5[coin]=j.slice(-576);$("cprice").dataset.err=""}
+  catch(e){$("cprice").dataset.err="5m data unavailable (restart desk.py with the latest version)"}}
+function setTf(t){tf=t;store.set("desk_tf",t);document.querySelectorAll("#tf button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.tf===t));
+  load5().then(render)}
+$("tf").onclick=e=>{const b=e.target.closest("button");if(b&&b.dataset.tf!==tf)setTf(b.dataset.tf)};
+const fx=(v,s)=>v==null?"–":Number(v).toLocaleString("en-US",{minimumFractionDigits:DEC[s],maximumFractionDigits:DEC[s]});
+const syd=t=>new Intl.DateTimeFormat("en-AU",{timeZone:"Australia/Sydney",weekday:"short",hour:"2-digit",minute:"2-digit",hour12:false}).format(new Date(t));
+const NAMES={r24h:"24h",r3d:"3-day",r7d:"7-day",pday:"prev day",pweek:"prev week",asia:"Asia"};
+
+function initChart(){if(!window.LightweightCharts){$("nochart").textContent="Chart library didn't load (no internet?). The cards still update.";return}
+  $("nochart").remove();
+  chart=LightweightCharts.createChart($("chart"),{autoSize:true,layout:{background:{type:"solid",color:"#161b26"},textColor:"#b2b5be"},
+    grid:{vertLines:{color:"#1f2533"},horzLines:{color:"#1f2533"}},rightPriceScale:{borderColor:"#252c3a"},
+    timeScale:{borderColor:"#252c3a",timeVisible:true,rightOffset:8},
+    localization:{timeFormatter:t=>syd(t*1000)},crosshair:{mode:0}});
+  chart.applyOptions({timeScale:{tickMarkFormatter:(t)=>new Intl.DateTimeFormat("en-AU",{timeZone:"Australia/Sydney",hour:"2-digit",minute:"2-digit",hour12:false}).format(new Date(t*1000))}});
+  cs=chart.addCandlestickSeries({upColor:"#26a69a",downColor:"#ef5350",borderVisible:false,wickUpColor:"#26a69a",wickDownColor:"#ef5350"});
+  cs.priceScale().applyOptions({scaleMargins:{top:.04,bottom:.34}});
+  ds=chart.addHistogramSeries({priceScaleId:"delta",priceLineVisible:false,lastValueVisible:false,priceFormat:{type:"volume"}});
+  chart.priceScale("delta").applyOptions({scaleMargins:{top:.68,bottom:.15}});
+  cv=chart.addLineSeries({priceScaleId:"cvd",color:"#c9a7ff",lineWidth:2,priceLineVisible:false,lastValueVisible:false,priceFormat:{type:"volume"}});
+  chart.priceScale("cvd").applyOptions({scaleMargins:{top:.87,bottom:.02}})}
+
+const MRP=c=>(c.mr||{}).pos;
+const pchip=(p,lab)=>`<span class="chip ${p.side>0?"l":"s"}">${lab} ${p.side>0?"long":"short"} ${(p.R_now>=0?"+":"")+(p.R_now||0).toFixed(1)}R</span>`;
+function tabs(){if(!DATA.coins[coin])coin=Object.keys(DATA.coins)[0];$("tabs").innerHTML=Object.keys(DATA.coins).map(s=>{const c=DATA.coins[s];let chip="";
+    if(MRP(c))chip+=pchip(MRP(c),"S1");
+    if(c.pos)chip+=pchip(c.pos,"S2");
+    if(!chip&&((c.mr||{}).pending||[]).length)chip=`<span class="chip amb">W/M forming</span>`;
+    if(!chip&&c.range)chip=`<span class="chip r">range ${Math.round(c.range.p*100)}%</span>`;if(!chip)chip=`<span class="chip">watching</span>`;
+    return`<button class="tab" data-s="${s}" aria-pressed="${s===coin}">${s.replace("USDT","")} ${chip}</button>`}).join("")}
+$("tabs").onclick=e=>{const b=e.target.closest("button");if(!b)return;coin=b.dataset.s;render();if(tf==="5m")load5().then(render)};
+
+function draw(){if(!cs)return;const c=DATA.coins[coin];lines.forEach(l=>cs.removePriceLine(l));lines=[];
+  const K=candles();const bars=K.map(k=>({time:k[0],open:k[1],high:k[2],low:k[3],close:k[4]}));cs.setData(bars);
+  cs.applyOptions({priceFormat:{type:"price",precision:DEC[coin],minMove:1/10**DEC[coin]}});
+  const F=flow(K);let run=0;
+  ds.setData(F.map(x=>({time:x.t,value:x.d,color:x.d>=0?"rgba(22,163,122,.75)":"rgba(255,111,89,.75)"})));
+  cv.setData(F.map(x=>({time:x.t,value:(run+=x.d)})));
+  const L=(p,col,st,t,w=1)=>p!=null&&lines.push(cs.createPriceLine({price:p,color:col,lineWidth:w,lineStyle:st,axisLabelVisible:true,title:t}));
+  const r=c.range;if(r){const W=r.U-r.L;L(r.U,"#12a5b8",0,r.name+" top",2);L(r.L,"#12a5b8",0,r.name+" bottom",2);L(r.L+W/2,"#12a5b8",2,"middle");
+    L(r.U-.15*W,"rgba(255,111,89,.6)",1,"sell zone");L(r.L+.15*W,"rgba(22,163,122,.7)",1,"buy zone");L(r.U+.15*W,"#f0b90b",2,"range breakout");L(r.L-.15*W,"#f0b90b",2,"range breakout")}
+  const last=bars.length?bars[bars.length-1].close:null;
+  for(const k of ["r24h","asia"]){const v=(c.levels||{})[k];if(!v)continue;if(v[0]!=null)L(v[0],"#6b7385",3,NAMES[k]+" high");if(v[1]!=null)L(v[1],"#6b7385",3,NAMES[k]+" low")}
+  const m=c.mr||{},ml=m.levels&&Object.keys(m.levels).length?m.levels:{pday:(c.levels||{}).pday,pweek:(c.levels||{}).pweek};
+  for(const k of ["pday","pweek"]){const v=ml[k];if(!v)continue;if(v[0]!=null)L(v[0],"#e0a3ff",2,NAMES[k]+" high");if(v[1]!=null)L(v[1],"#e0a3ff",2,NAMES[k]+" low")}
+  if(!MRP(c))for(const q of (m.pending||[]).slice(0,2))L(q.neck,"#f7d774",1,`S1 ${q.side>0?"W":"M"} neckline`);
+  const p=c.pos;if(p){L(p.entry,"#5b8def",0,"S2 entry",2);L(p.stop,"#ff6f59",0,"S2 stop",2)}
+  const q=MRP(c);if(q){L(q.entry,"#5b8def",0,"S1 entry",2);L(q.stop,"#ff6f59",0,"S1 stop",2)}
+  const fk=coin+tf;if(!fitted[fk]&&bars.length){chart.timeScale().fitContent();fitted[fk]=true}
+  $("ctitle").textContent=`${coin} · ${tf}`;
+  $("cprice").textContent=$("cprice").dataset.err&&tf==="5m"?$("cprice").dataset.err:last!=null?`last ${fx(last,coin)}`:(tf==="5m"?"loading 5m…":"")}
+
+function mrCard(){const c=DATA.coins[coin],m=c.mr||{},I=DATA.mr_info||{},p=m.pos;let h="<h2>2 · Strategy 1 · Mean reversion (W / M at prev day / week level)</h2>";
+  if(I.error){$("mr").innerHTML=h+`<p class="note neg">${esc(I.error)}</p>`;return}
+  if(m.error)h+=`<p class="note neg">Last check failed: ${esc(m.error)}</p>`;
+  const px=c.candles.length?c.candles[c.candles.length-1][4]:null;
+  const G=m.fng,P=m.positioning||{},lo=I.fng_min_long??35,hi=I.fng_max_short??65,zx=I.pos_max_z??0.5,dp=I.min_depth??2.5;
+  if(G){const bl=G.value<lo?"S1 longs blocked":G.value>hi?"S1 shorts blocked":"longs and shorts allowed";
+    h+=`<p class="note" style="margin-top:0"><b>Fear &amp; Greed gate</b> (yesterday ${esc(G.date)}; longs need ${lo}+, shorts ${hi} or less): <b>${G.value}</b> ${esc(G.class)} → <span class="${G.value<lo||G.value>hi?"neg":"pos"}">${bl}</span>${G.today!=null?` · today's print ${G.today}`:""}</p>`}
+  else h+=`<p class="note neg" style="margin-top:0">Fear &amp; Greed unavailable: gate is off until it loads.</p>`;
+  if(P.z30!=null){const bl=P.z30>=zx?"S1 longs blocked (crowd already long)":P.z30<=-zx?"S1 shorts blocked (crowd already short)":"no block";
+    h+=`<p class="note" style="margin-top:0"><b>Positioning rule</b> (skip when top-trader accounts lean with the trade, z ${zx} or more): long/short ${P.top_acc.toFixed(2)}, z ${P.z30>=0?"+":""}${P.z30.toFixed(1)} vs 30 days → <span class="${Math.abs(P.z30)>=zx?"neg":"pos"}">${bl}</span></p>`}
+  else if(P.error)h+=`<p class="note neg" style="margin-top:0">Positioning check failed, so the rule is off until it works: ${esc(P.error)}</p>`;
+  if(p){const sd=p.side>0,chk=p.check_at&&p.bars<48;h+=`<div class="go ${sd?"":"s"}"><div class="big ${sd?"pos":"neg"}">${sd?"LONG":"SHORT"} open · ${(p.R_now>=0?"+":"")+(p.R_now||0).toFixed(2)}R</div>
+    <dl class="kv"><dt>Setup</dt><dd>${sd?"W":"M"} at ${esc(p.where)}</dd><dt>Entry</dt><dd>${fx(p.entry,coin)}</dd><dt>Stop (fixed)</dt><dd>${fx(p.stop,coin)}</dd>
+    <dt>Last price</dt><dd>${fx(p.last,coin)}</dd><dt>Held</dt><dd>${(p.bars/4).toFixed(1)}h of 72h</dd>
+    ${p.check_at?`<dt>12h check</dt><dd class="wrap">${chk?`${esc(syd(p.check_at))}: close if ${sd?"below":"above"} ${fx(p.entry,coin)} <span class="${(p.R_now||0)>=0?"pos":"neg"}">(now ${(p.R_now||0)>=0?"passing":"failing"})</span>`:"passed"}</dd>`:""}
+    <dt>Close at market by</dt><dd>${esc(syd(p.exit_by))}</dd><dt>Opened</dt><dd>${esc(syd(p.opened))}</dd>
+    ${p.depth!=null?`<dt>At entry</dt><dd>depth ${p.depth.toFixed(1)} ATR · z ${p.pos_z==null?"n/a":(p.pos_z>=0?"+":"")+p.pos_z.toFixed(1)} · F&amp;G ${p.fng??"n/a"}</dd>`:""}</dl>
+    <p class="note">Don't move the stop and don't take profit early: the edge comes from the few trades that run for the full 72h. The only early exit is the 12h check.</p></div>`}
+  else{h+=`<div class="big">No trade open</div>`;
+    const pe=m.pending||[];
+    if(pe.length)h+=`<table><thead><tr><th>Forming now</th><th>Neckline</th><th>Stop</th></tr></thead><tbody>${pe.slice(0,3).map(q=>`<tr><td>${q.side>0?"▲ W":"▼ M"} at ${esc(q.where)}<div class="note" style="margin:0">needs a 15m close ${q.side>0?"above":"below"} the neckline by ${esc(syd(q.expires))}</div>${q.blocked?`<div class="note neg" style="margin:0">Blocked if it broke now: ${esc(q.blocked)}</div>`:""}</td><td>${fx(q.neck,coin)}</td><td>${fx(q.stop,coin)}</td></tr>`).join("")}</tbody></table>
+      <p class="note">A forming pattern is not a signal. If the neckline breaks, the model scores it and you get "STRATEGY 1 · TAKE" only if it scores in its top 20% and passes the depth, positioning and Fear &amp; Greed rules.</p>`;
+    else h+=`<p class="note" style="margin-top:0">Watching for a W at the previous-day / previous-week low or an M at the high.</p>`;
+    const lv=m.levels||{},rows=[];for(const k of ["pday","pweek"]){const v=lv[k];if(!v)continue;rows.push([NAMES[k]+" high",v[0]],[NAMES[k]+" low",v[1]])}
+    if(rows.length)h+=`<table style="margin-top:8px"><thead><tr><th>Levels watched</th><th>Price</th><th>Distance</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r[0]}</td><td>${fx(r[1],coin)}</td><td>${px?((r[1]/px-1)*100).toFixed(2)+"%":""}</td></tr>`).join("")}</tbody></table>`}
+  if((m.recent||[]).length)h+=`<table style="margin-top:10px"><thead><tr><th>Recent W/M breaks</th><th>Score</th><th>Taken</th></tr></thead><tbody>${m.recent.slice(0,6).map(r=>`<tr><td>${esc(syd(r.t))} ${r.side>0?"▲ W":"▼ M"} ${esc(r.where)}</td><td class="${r.score>=r.thr?"pos":""}">${r.score.toFixed(2)}</td><td>${r.taken?'<span class="pos">yes</span>':r.skip?"no ("+esc(r.skip)+")":r.why_not?"no ("+esc(r.why_not.startsWith("Fear")?"F&G gate":r.why_not.split(" ")[0]==="a"?"trade open":"stale")+")":"no"}</td></tr>`).join("")}</tbody></table>`;
+  const cl=(DATA.mr_closed||[]).filter(x=>x.sym===coin).slice(-3).reverse();
+  if(cl.length)h+=`<table style="margin-top:8px"><thead><tr><th>Closed</th><th>Exit</th><th>Result</th></tr></thead><tbody>${cl.map(x=>`<tr><td>${esc(syd(x.opened))} ${x.side>0?"long":"short"}</td><td>${esc(x.why)}</td><td class="${x.R>=0?"pos":"neg"}">${(x.R>=0?"+":"")+x.R.toFixed(2)}R</td></tr>`).join("")}</tbody></table>`;
+  const S=I.stats;h+=`<p class="note">Rules: entry on the 15m close through the neckline · model score in its top 20% · skip if the W/M is ${dp} ATR deep or less · skip if top-trader accounts lean with the trade (z ${zx}+) · no longs when Fear &amp; Greed &lt; ${lo}, no shorts when &gt; ${hi} · stop just beyond the two lows (fixed) · no target · 12h check: out if still below entry · otherwise exit after 72h · ${esc(I.risk||"0.25% risk")}.${S?` Backtest 2021–26 with these rules: profit factor ${S.profit_factor}${S.pf_2021_24?` (2021–24 ${S.pf_2021_24}, 2025–26 ${S.pf_2025_26})`:""}, win rate ${Math.round(S.win_rate*100)}%, avg win ${S.avg_win_R}R vs loss ${S.avg_loss_R}R, worst drawdown ${S.max_drawdown_R}R, about ${S.per_week?S.per_week.toFixed(1)+" trades a week":Math.round(S.per_year)+" trades/yr"} across 3 coins.`:""} The filters were tuned on the same history: expect less live, and paper-trade first.</p>`;
+  $("mr").innerHTML=h}
+
+function boCard(){const c=DATA.coins[coin],p=c.pos,I=DATA.bo_info||{},F=c.bo_filters;let h="<h2>3 · Strategy 2 · Breakout</h2>";
+  const thr=(I.thr||{})[coin],ch=I.check_h??24,cr=I.check_r??0.5,lo=I.fng_min_long??35,hi=I.fng_max_short??65,vm=I.vol_max??1.2,tm=Math.round(-(I.trend_min??-0.1)*100);
+  if(I.top15===false)h+=`<p class="note neg" style="margin-top:0">The breakout model file is not the one the top-15% thresholds were set for, so the desk is using the model file's own stricter thresholds. Recompute BO_THR in desk.py.</p>`;
+  if(p){const sd=p.side>0,chk=p.check_at&&p.bars<ch,ok=(p.R_now||0)>=cr;h+=`<div class="go ${sd?"":"s"}"><div class="big ${sd?"pos":"neg"}">${sd?"LONG":"SHORT"} open · ${(p.R_now>=0?"+":"")+(p.R_now||0).toFixed(2)}R</div>
+    <dl class="kv"><dt>Entry</dt><dd>${fx(p.entry,coin)}</dd><dt>Stop now</dt><dd>${fx(p.stop,coin)}</dd><dt>Last price</dt><dd>${fx(p.last,coin)}</dd>
+    <dt>Held</dt><dd>${p.bars}h of 72h max</dd>
+    ${p.check_at?`<dt>24h check</dt><dd class="wrap">${chk?`${esc(syd(p.check_at))}: needs ${sd?"≥":"≤"} ${fx(p.check_px,coin)} (+${cr}R) <span class="${ok?"pos":"neg"}">(now ${ok?"passing":"failing"})</span>`:"passed"}</dd>`:""}
+    <dt>Stop moved</dt><dd>${p.stop_moves} times</dd><dt>Opened</dt><dd>${esc(syd(p.opened))}</dd></dl>
+    <p class="note">Move your stop to the "stop now" level each hour. Exit at the stop${p.check_at?", at the 24h check if it fails,":""} or after 72h. No fixed target.</p></div>`}
+  else{const lv=c.levels||{},px=c.candles.length?c.candles[c.candles.length-1][4]:null;const trig=[];
+    for(const k of ["r24h","pday","asia","r3d","pweek","r7d"]){const v=lv[k];if(!v)continue;if(v[0]!=null)trig.push(["above",NAMES[k]+" high",v[0]]);if(v[1]!=null)trig.push(["below",NAMES[k]+" low",v[1]])}
+    trig.sort((a,b)=>Math.abs(a[2]-px)-Math.abs(b[2]-px));
+    h+=`<div class="big">No trade open</div><p class="note" style="margin-top:0">A 1h close beyond one of these levels creates a breakout. The model then scores it, and you'll get "TAKE BREAKOUT" only if the score clears ${thr!=null?thr.toFixed(3):"the threshold"} (the coin's top 15%) and the filters below allow that side.</p>
+    <table><thead><tr><th>Nearest triggers</th><th>Level</th><th>Distance</th></tr></thead><tbody>${trig.slice(0,4).map(t=>`<tr><td>1h close ${t[0]} ${esc(t[1])}</td><td>${fx(t[2],coin)}</td><td>${px?((t[2]/px-1)*100).toFixed(2)+"%":""}</td></tr>`).join("")}</tbody></table>`}
+  if(F){const L=F.long||{},S=F.short||{},cell=(b,k)=>b[k]?'<span class="neg">blocked</span>':'<span class="pos">ok</span>',r=F.ret30d,v=F.vol_ratio;
+    const nl=Object.keys(L).length,ns=Object.keys(S).length;
+    h+=`<table style="margin-top:10px"><thead><tr><th>Filters now (${esc(syd(F.at))})</th><th>Value</th><th>Longs</th><th>Shorts</th></tr></thead><tbody>
+      <tr><td>30-day move (skip if ${tm}%+ against)</td><td>${r==null?"–":(r>=0?"+":"")+(r*100).toFixed(1)+"%"}</td><td>${cell(L,"trend")}</td><td>${cell(S,"trend")}</td></tr>
+      <tr><td>Volatility vs 90-day norm (skip at ${vm}×)</td><td>${v==null?"–":v.toFixed(2)+"×"}</td><td>${cell(L,"volatility")}</td><td>${cell(S,"volatility")}</td></tr>
+      <tr><td>Fear &amp; Greed (longs ${lo}+, shorts ${hi} or less)</td><td>${F.fng==null?"off":F.fng}</td><td>${cell(L,"F&G")}</td><td>${cell(S,"F&G")}</td></tr></tbody></table>
+      <p class="note">${L["no data"]?"Not enough price history to check the filters: no trades until it loads.":!nl&&!ns?"Breakouts in both directions are allowed right now.":nl&&ns?"Both directions are blocked right now.":nl?"Only short breakouts are allowed right now.":"Only long breakouts are allowed right now."}</p>`}
+  if(c.recent.length)h+=`<table style="margin-top:10px"><thead><tr><th>Recent breakouts</th><th>Score</th><th>Taken</th></tr></thead><tbody>${c.recent.slice(0,6).map(r=>`<tr><td>${esc(syd(r.t))} ${r.side>0?"▲":"▼"} ${esc(r.setup.replaceAll("+"," + "))}</td><td class="${r.score>=r.thr?"pos":""}">${r.score.toFixed(2)}</td><td>${r.taken?'<span class="pos">yes</span>':r.skip?"no ("+esc(r.skip)+")":r.why_not?"open trade":"no"}</td></tr>`).join("")}</tbody></table>`;
+  const B=I.stats;h+=`<p class="note">Rules: 1h close beyond a level · model score in the coin's top 15% · skip if the coin moved ${tm}%+ against the trade over 30 days · skip if hourly volatility is ${vm}× its 90-day norm or more · no longs when Fear &amp; Greed &lt; ${lo}, no shorts when &gt; ${hi} · stop 1.5× ATR · trailing stop 5× ATR · ${ch}h check: out unless +${cr}R · exit after 72h · 1% risk.${B?` Backtest ${esc(B.period)}: profit factor ${B.profit_factor} (2021–24 ${B.pf_2021_24}, 2025–26 ${B.pf_2025_26}), win rate ${Math.round(B.win_rate*100)}%, avg win +${B.avg_win_R}R vs loss ${B.avg_loss_R}R, worst drawdown ${B.max_drawdown_R}R, about ${B.per_week} trades a week across 3 coins.`:""} The filters were tuned on the same history: expect less live.</p>`;
+  $("bo").innerHTML=h}
+
+function rgCard(){const c=DATA.coins[coin],r=c.range;let h="<h2>1 · Range (model)</h2>";
+  if(r){const W=r.U-r.L;h+=`<div class="big">${esc(r.name)} range · ${Math.round(r.p*100)}% hold</div>
+    <dl class="kv"><dt>Top</dt><dd>${fx(r.U,coin)}</dd><dt>Sell zone</dt><dd>${fx(r.U-.15*W,coin)} – ${fx(r.U,coin)}</dd><dt>Middle</dt><dd>${fx(r.L+W/2,coin)}</dd>
+    <dt>Buy zone</dt><dd>${fx(r.L,coin)} – ${fx(r.L+.15*W,coin)}</dd><dt>Bottom</dt><dd>${fx(r.L,coin)}</dd>
+    <dt class="amb">Breakout if 15m closes</dt><dd class="amb">&gt; ${fx(r.U+.15*W,coin)} / &lt; ${fx(r.L-.15*W,coin)}</dd><dt>Valid until</dt><dd>${esc(syd(r.expires))}</dd></dl>
+    <p class="note">Fade the zones only with order-flow confirmation. A 1h breakout out of this range is a likely false break.</p>`}
+  else h+=`<div class="big">No strong range</div><p class="note" style="margin-top:0">No 0.6–5% range has 80%+ hold probability right now. Don't fade; let breakouts run.</p>`;
+  if(c.range_scores)h+=`<table style="margin-top:8px"><thead><tr><th>Range</th><th>Bottom</th><th>Top</th><th>Width</th><th>Hold</th></tr></thead><tbody>${c.range_scores.map(b=>`<tr><td>${esc(b.name)}</td><td>${fx(b.L,coin)}</td><td>${fx(b.U,coin)}</td><td>${(b.w*100).toFixed(1)}%</td><td class="${b.p>=.8?"pos":b.p<.3?"neg":""}">${Math.round(b.p*100)}%</td></tr>`).join("")}</tbody></table>`;
+  $("rg").innerHTML=h}
+
+function ofCard(){const F=flow(candles()),ph=60/TFM[tf];let h=`<h2>Order flow · ${tf} candles (Binance futures taker volume)</h2>`;
+  if(F.length<24*ph){$("of").innerHTML=h+'<p class="note">Order-flow data appears after desk.py restarts with this version.</p>';return}
+  const win=(n,lab)=>{const s=F.slice(-n),d=s.reduce((a,x)=>a+x.d,0),v=s.reduce((a,x)=>a+x.v,0),buy=(v+d)/2/v,pc=(s[s.length-1].c/s[0].c-1)*100;
+    return`<tr><td>${lab}</td><td class="${d>=0?"pos":"neg"}">${fv(d,coin)}</td><td>${Math.round(buy*100)}%<div class="bar"><i style="width:${(buy*100).toFixed(0)}%"></i></div></td><td class="${pc>=0?"pos":"neg"}">${pc>=0?"+":""}${pc.toFixed(2)}%</td></tr>`};
+  const s24=F.slice(-24*ph),d24=s24.reduce((a,x)=>a+x.d,0),p24=s24[s24.length-1].c-s24[0].c;
+  const v24=s24.reduce((a,x)=>a+x.v,0),strong=Math.abs(d24)/v24>.02;
+  let read;
+  if(!strong)read="Buying and selling are roughly balanced over 24h.";
+  else if((d24>0)===(p24>0))read=`Price and net ${d24>0?"buying":"selling"} agree over 24h: the move is backed by aggressive ${d24>0?"buyers":"sellers"}.`;
+  else read=`Divergence over 24h: price ${p24>0?"rose":"fell"} while aggressive traders were net ${d24>0?"buyers":"sellers"}. That can mean ${d24>0?"buyers are being absorbed by passive sellers":"sellers are being absorbed by passive buyers"}.`;
+  h+=`<table><thead><tr><th>Window</th><th>Delta</th><th>Buy share</th><th>Price</th></tr></thead><tbody>${win(ph,"Last 1h")}${win(4*ph,"Last 4h")}${win(24*ph,"Last 24h")}</tbody></table>
+    <p class="note">${read}</p>
+    <p class="note">Context only: order flow is not an input to the tested breakout or range models, and no edge from it has been tested yet. The README asks for order-flow confirmation before fading a range zone; this is where to look.</p>`;
+  $("of").innerHTML=h}
+
+function feed(){$("feed").innerHTML=DATA.feed.slice().reverse().map(f=>`<div><time>${esc(syd(f.t))}</time>${esc(f.text)}</div>`).join("")||'<span class="note">No alerts yet. Range, breakout and trade alerts appear here.</span>'}
+
+// each part draws on its own, so one failure can't blank the rest of the page
+function render(){if(!DATA)return;for(const f of [tabs,draw,rgCard,mrCard,boCard,ofCard,feed]){try{f()}catch(e){console.error(f.name,e)}}}
+async function load(){try{const r=await fetch("data.json?"+Date.now());if(!r.ok)throw 0;DATA=await r.json();await load5();
+    $("upd").textContent="Updated "+syd(DATA.updated)+" Sydney · refreshes every 15 min"+(tf==="5m"?" · 5m chart every 30s":"");render()}
+  catch(e){$("upd").textContent="Waiting for desk.py to write its first update…"}}
+document.querySelectorAll("#tf button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.tf===tf));
+initChart();load();setInterval(load,30000);
+}
+</script>
+</body>
+</html>
