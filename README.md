@@ -36,18 +36,16 @@ The desk checks the market every 15 minutes and runs its models at every hourly 
 | | What it watches for | How to use it |
 |---|---|---|
 | **1 · Ranges** | The range model marks the current trading range (0.6–5% wide, with at least an 80% chance of holding), with buy and sell zones. It alerts when a 15-minute candle closes outside the range. | Background for your own trading |
-| **2 · Strategy 1: mean reversion** | A W (double bottom) at the previous day's or previous week's low, or an M (double top) at the high. Its neckline must break, its score must be in the top 20% of its own ML model, and it must pass three filters. | Experimental: paper-trade first, then 0.25% risk |
-| **3 · Strategy 2: breakout** | A 1-hour close beyond the 24-hour, 3-day, 7-day, previous-day, previous-week or Asia-session high or low. Its score must be in the coin's top 15% of the breakout model, and it must pass three filters. | The main strategy: 1% risk |
+| **2 · Strategy 1: mean reversion** | A W (double bottom) at the previous day's or previous week's low, or an M (double top) at the high. Its neckline must break, its score must be in the top 20% of its own ML model, and it must pass four filters. | Experimental: paper-trade first, then 0.25% risk |
+| **3 · Strategy 2: breakout** | A 1-hour close beyond the 24-hour, 3-day, 7-day, previous-day, previous-week or Asia-session high or low. Its score must be in the coin's top 15% of the breakout model, and it must pass four filters. | The main strategy: 1% risk |
 
 For each trade it gives you the entry, the stop, the checks and the exit time. It then follows the trade until it's closed and reports the result in R, the multiple of what you risked: +2R means you made twice your risk.
 
-The dashboard chart also shows two things for your own reading:
-- **Order flow:** taker delta and CVD.
-- **A volume profile,** like TradingView's: either for the visible range (VPVR) or one per day. It marks the POC, the value area and naked POCs.
+The dashboard chart also shows:
+- **Order flow:** taker delta and CVD. It's for your own reading; no model or rule uses it.
+- **A volume profile,** like TradingView's: either for the visible range (VPVR) or one per day. It marks the POC, the value area and naked POCs. Two filters use value areas: Strategy 1 uses the 7-day value area and Strategy 2 uses yesterday's (see [The trading rules](#the-trading-rules)).
 
-No model or rule uses either of them.
-
-Since 10 Dec 2026 both strategies use the "recommended" rule set. In the 2021–26 backtest they took about **3.1 trades a week** together, with a **profit factor of 2.22** (gross profit ÷ gross loss). See [Backtest results](#backtest-results).
+Since 10 Dec 2026 both strategies use the "recommended" rule set, plus the two value-area filters added the same day. In the Jul 2021–Nov 2026 backtest they took about **2.7 trades a week** together, with a **profit factor of 2.44** (gross profit ÷ gross loss). Without the value-area filters it was 3.1 a week and 2.22. See [Backtest results](#backtest-results).
 
 ## What's in this repository
 
@@ -58,6 +56,7 @@ BTCUSDT-Trading-Bot/
 │   ├── desk.py                     start here: runs everything and serves the dashboard
 │   ├── dashboard.html              the dashboard page
 │   ├── mr_lib.py                   Strategy 1: W/M pattern rules and filters
+│   ├── vp_lib.py                   value areas for the two value-area filters (same code as in testing)
 │   ├── bo_lib.py                   Strategy 2: breakout features (same code as in testing)
 │   ├── range_alerts.py             range model and range alerts
 │   ├── range_lib.py                range model features (same code as in training)
@@ -242,16 +241,17 @@ Two more points:
 
 ## The trading rules
 
-Since 10 Dec 2026 both strategies use the "recommended" rule set. The ML models didn't change; the rules decide which of their signals to take and when to get out.
+Since 10 Dec 2026 both strategies use the "recommended" rule set, plus two value-area filters added the same day. The ML models didn't change; the rules decide which of their signals to take and when to get out.
 
 **Strategy 2 · Breakout** (the main strategy)
 
 - **Entry:** a 1-hour close beyond the 24-hour, 3-day, 7-day, previous-day, previous-week or Asia-session high or low.
 - **Model score:** in the coin's top 15% (thresholds: BTC 0.295, ETH 0.301, SOL 0.284).
-- **Filters** (all three must pass):
+- **Filters** (all four must pass):
   - **Trend:** skip if the coin has moved 10% or more against the trade over the last 30 days.
   - **Volatility:** skip if hourly ATR, as a % of price, is 1.2 × or more its median over the previous 90 days.
   - **Fear & Greed** (yesterday's value): no longs below 35, no shorts above 65.
+  - **Value area:** a long needs the hourly close above yesterday's value-area high, a short a close below its low. "Yesterday" is the previous UTC day, from a 24-row volume profile of 1-minute bars. If the desk can't get the bars, this filter is off and the alert says so.
 - **Stop:** 1.5 × ATR, then a trailing stop 5 × ATR behind the best price, updated hourly.
 - **24h check:** at the 24th hourly close, close the trade unless it's at least +0.5R.
 - **Maximum hold:** 72 hours.
@@ -261,10 +261,11 @@ Since 10 Dec 2026 both strategies use the "recommended" rule set. The ML models 
 
 - **Setup:** a W at the previous-day or previous-week low (an M at the high), entered on the 15-minute close through the neckline.
 - **Model score:** in its own model's top 20%.
-- **Filters** (all three must pass):
+- **Filters** (all four must pass):
   - **Depth:** the pattern must be more than 2.5 ATR deep.
   - **Crowding:** skip if Binance's top-trader accounts already lean the same way as the trade, at z 0.5 or more against their 30-day norm. If that data is missing, the trade passes.
   - **Fear & Greed** (yesterday's value): no longs below 35, no shorts above 65.
+  - **Value area:** skip a long whose entry is above the value-area high of the 7 full UTC days before the setup's day, and a short whose entry is below that value area's low. If that data is missing, the trade passes.
 - **Stop:** fixed, just beyond the two lows (or highs). No target.
 - **12h check:** close the trade if price is still on the losing side of the entry.
 - **Exit:** after 72 hours, if nothing else has closed it.
@@ -275,31 +276,35 @@ Since 10 Dec 2026 both strategies use the "recommended" rule set. The ML models 
 
 ## Backtest results
 
-**Both strategies together**, 2021–26 backtest (Strategy 1 at 0.25% risk, Strategy 2 at 1%):
+**Both strategies together**, Jul 2021–Nov 2026 backtest (Strategy 1 at 0.25% risk, Strategy 2 at 1%):
 
-| | Old rules | Current rules |
-|---|---|---|
-| Trades a week | 5.5 | 3.1 |
-| Profit factor | 1.56 | 2.22 |
-| Average month | +5.0% | +5.8% |
-| Median month | +3.4% | +3.3% |
-| Worst month | −14.6% | −8.3% |
-| Worst drawdown | −23.6% | −12.9% |
+| | Old rules | Recommended rules | Current: recommended + value-area filters |
+|---|---|---|---|
+| Trades a week | 5.5 | 3.1 | 2.7 |
+| Profit factor | 1.56 | 2.22 | 2.44 |
+| Average month | +5.0% | +5.8% | +5.9% |
+| Median month | +3.4% | +3.3% | +3.5% |
+| Worst month | −14.6% | −8.3% | −6.9% |
+| Worst drawdown | −23.6% | −12.9% | −10.5% |
 
-**Each strategy with the current rules:**
+The value-area filters raise the profit factor and shrink the losing months, but they don't add profit: they remove trades that did worse.
+
+**Each strategy with the current rules** (without the value-area filters in brackets):
 
 | | Strategy 1 · Mean reversion | Strategy 2 · Breakout |
 |---|---|---|
-| Trades | 426 (about 1.4 a week) | 509 (about 1.8 a week) |
-| Profit factor | 1.95 | 2.39 |
-| Profit factor 2021–24 / 2025–26 | 1.99 / 1.85 | 2.16 / 2.71 |
-| Win rate | 34% | 37% |
-| Average win / average loss | +2.9R / −0.8R | +4.1R / −1.0R |
-| Worst drawdown | −12R | −15R |
+| Trades | 350, about 1.1 a week (426) | 451, about 1.6 a week (509) |
+| Profit factor | 2.20 (1.95) | 2.59 (2.39) |
+| Profit factor 2021–24 / 2025–26 | 2.21 / 2.19 (1.99 / 1.85) | 2.25 / 3.12 (2.16 / 2.71) |
+| Win rate | 35% (34%) | 37% (37%) |
+| Average win / average loss | +3.2R / −0.8R (+2.9R / −0.8R) | +4.3R / −1.0R (+4.1R / −1.0R) |
+| Worst drawdown | −12R (−12R) | −15R (−15R) |
+
+**2026 so far** (to 6 Dec, current rules): 113 trades, about 2.3 a week. Profit factor 2.92, +137.5R, or +83.5% of the account before compounding.
 
 Read these numbers with care:
 
-- The filters and thresholds were chosen after looking at the same 2021–26 history, so live results will probably be worse.
+- The filters and thresholds were chosen after looking at the same 2021–26 history, so live results will probably be worse. The 7-day window for the Strategy 1 value-area filter was the best of 36 versions tried.
 - A cluster of big winners in August 2026 lifts every version.
 - Funding payments aren't included.
 - Positioning data for ETH and SOL only starts in December 2021.

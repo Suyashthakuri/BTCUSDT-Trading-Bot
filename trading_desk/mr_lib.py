@@ -13,16 +13,19 @@ Rules (the "recommended" set, switched on 10 Dec 2026):
             Skip if it leans WITH the trade by 0.5 or more (z x side >= 0.5): the crowd is already in. Missing data passes.
   regime    FEAR & GREED gate (alternative.me, yesterday's daily print): no longs while it is below 35,
             no shorts while it is above 65. In the backtest it behaved as a trend label, not a contrarian signal.
+  value     7-DAY VALUE AREA (volume profile of the 7 full UTC days before the setup's day, vp_lib.week_va; added 10 Dec 2026):
+            skip a long when the entry is above that value area's high (VAH), a short when it is below its low (VAL).
+            Those trades lost in the backtest (profit factor 0.70). No value area (data problem) passes.
   stop      0.1 ATR beyond the lower of the two lows (higher of the two highs for an M). Fixed: it never moves.
   exit      no target. TIME STOP: if the trade is below entry 12h after entry (15m close), close at market.
             Otherwise hold until the stop is hit or 72h have passed, then close at market.
   size      0.25% account risk (paper-trade first), one Strategy 1 trade per coin at a time (the coin is free again as soon as a trade closes).
 ATR = mean true range of the last 56 15m bars (14h). Previous week = Monday 00:00 to Sunday 24:00 UTC.
 Model walk-forward (out-of-sample 2021-2026, 72h exit, no filters): written by train_mr.py into mr_model.json ("walk_forward").
-These rules on the walk-forward trades: backtest_rules.py -> mr_model.json "rules_backtest". 10 Dec 2026: 426 trades (about 1.4 a week),
-profit factor 1.95 (2021-24 2.00, 2025-26 1.86), win rate 34%, avg win +2.9R / avg loss -0.8R, +205R, worst drawdown -12R.
+These rules on the walk-forward trades: backtest_rules.py -> mr_model.json "rules_backtest". 10 Dec 2026, with the value-area rule:
+350 trades (about 1.1 a week), profit factor 2.20 (2021-24 2.21, 2025-26 2.19), +215R. Without it: 426 trades, profit factor 1.95, +204R.
 The previous rules (Fear & Greed 25/75, positioning as a paper flag, no depth rule): 989 trades, PF 1.29, worst drawdown -41R.
-The depth, positioning and 35/65 thresholds were chosen after looking at the 2021-26 data, so expect less live. Paper-trade it.
+The depth, positioning, 35/65 and value-area rules were chosen after looking at the 2021-26 data, so expect less live. Paper-trade it.
 """
 import json, time
 from pathlib import Path
@@ -119,9 +122,23 @@ def depth_block(side, d_atr):
     return f"the {'W' if side > 0 else 'M'} is shallow: {d_atr:.1f} ATR deep (needs more than {MIN_DEPTH_ATR})"
 
 
-def blocks(side, fng, posn, d_atr):
+def va_block(side, price, wva, fmt=None):
+    """Value-area rule: reason text if the entry is beyond the FAR edge of the 7-day value area (a long above its VAH, a short below
+    its VAL), else None. wva = (VAL, POC, VAH) from vp_lib.week_va; None (no data) passes."""
+    if wva is None or price is None: return None
+    fmt = fmt or (lambda x: f"{x:,.2f}")
+    VAL, POC, VAH = wva
+    if side == 1 and price > VAH:
+        return f"price {fmt(price)} is above the 7-day value area high {fmt(VAH)}: longs are skipped above it"
+    if side == -1 and price < VAL:
+        return f"price {fmt(price)} is below the 7-day value area low {fmt(VAL)}: shorts are skipped below it"
+    return None
+
+
+def blocks(side, fng, posn, d_atr, price=None, wva=None, fmt=None):
     """Every rule that blocks this setup, as {short label: reason}. Empty = allowed."""
-    out = {"F&G": fng_block(side, fng), "crowded": pos_block(side, posn), "shallow": depth_block(side, d_atr)}
+    out = {"F&G": fng_block(side, fng), "crowded": pos_block(side, posn), "shallow": depth_block(side, d_atr),
+           "value area": va_block(side, price, wva, fmt)}
     return {k: v for k, v in out.items() if v}
 
 

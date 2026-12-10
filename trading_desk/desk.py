@@ -6,19 +6,21 @@ What it does (runs every 15 minutes, models run at each hour close). Three thing
              when a 15m candle closes beyond it (breakout of the range).
   2 STRATEGY 1 - MEAN REVERSION (mr_lib.py, mr_model.txt): at each 15m close, a W at the previous-day / previous-week low
              (or an M at the high) whose neckline just broke, scored by its own ML model (top 20%). Skipped when the pattern
-             is 2.5 ATR deep or less, when top-trader accounts already lean the same way (z >= 0.5 vs 30 days), and for longs
-             when yesterday's Fear & Greed < 35 (shorts when > 65). Fixed stop beyond the lows, no target, out at 12h if still
-             below entry, else exit after 72h. Paper-trade first, 0.25% risk.
+             is 2.5 ATR deep or less, when top-trader accounts already lean the same way (z >= 0.5 vs 30 days), for longs
+             when yesterday's Fear & Greed < 35 (shorts when > 65), and for longs above the 7-day value area high (shorts
+             below its low). Fixed stop beyond the lows, no target, out at 12h if still below entry, else exit after 72h.
+             Paper-trade first, 0.25% risk.
   3 STRATEGY 2 - BREAKOUTS   the ML breakout strategy: at each 1h close it checks for a fresh break of the 24h / 3-day / 7-day,
              previous-day, previous-week or Asia high/low and scores it. When the score is in the coin's top 15% and the
              filters pass (30-day move not 10%+ against the trade, hourly volatility below 1.2x its 90-day norm, Fear & Greed
-             35/65 gate) it tells you to TAKE THE TRADE: side, entry, stop (1.5 x ATR), trailing stop (5 x ATR, updated
-             hourly), a 24h check (out unless +0.5R) and max hold 72h. It then follows the trade and tells you when it's closed
-             and the result in R.
-  Rules switched on 10 Dec 2026 (the "recommended" set): backtest 2021-26 about 3.1 trades a week, profit factor 2.22 combined.
+             35/65 gate, price already outside yesterday's value area in the breakout direction) it tells you to TAKE THE TRADE:
+             side, entry, stop (1.5 x ATR), trailing stop (5 x ATR, updated hourly), a 24h check (out unless +0.5R) and max
+             hold 72h. It then follows the trade and tells you when it's closed and the result in R.
+  Rules switched on 10 Dec 2026 (the "recommended" set), plus the two value-area rules added the same day: backtest 2021-26 about
+  2.7 trades a week, profit factor 2.44 combined (without the value-area rules: 3.1 a week, 2.22).
   DASHBOARD  http://localhost:8765  - open it in VS Code: Ctrl+Shift+P -> "Simple Browser: Show" -> paste the address.
              The chart can also show a volume profile (visible range or daily) from Binance 1-minute futures volume.
-             It is display only: no model or rule uses it.
+             The two value-area rules use the same method (vp_lib.py) on the same bars.
 
 Run:   python desk.py                       (all three coins)
        python desk.py --coins BTCUSDT ETHUSDT
@@ -39,6 +41,7 @@ sys.path.insert(0, str(HERE))
 import range_alerts as RA
 import bo_lib as BL
 import mr_lib as MR
+import vp_lib as VP
 
 SPOT = "https://api.binance.com"
 SYD = "Australia/Sydney"
@@ -118,8 +121,11 @@ BO_VOL_MAX = 1.2                             # skip if hourly ATR/price is 1.2x 
 BO_FNG_MIN_LONG, BO_FNG_MAX_SHORT = 35, 65   # yesterday's Fear & Greed print: no longs below 35, no shorts above 65
 BO_CHECK_H, BO_CHECK_R = 24, 0.5             # at the 24th hourly close after entry, exit if the trade is below +0.5R (before fees)
 BO_MAX_H = 72
-BO_STATS = {"period": "Jul 2021 - Nov 2026", "trades": 509, "per_week": 1.8, "profit_factor": 2.39, "pf_2021_24": 2.16, "pf_2025_26": 2.71,
-            "win_rate": 0.365, "avg_win_R": 4.09, "avg_loss_R": -0.98, "total_R": 442, "max_drawdown_R": -15}
+# Value-area rule (added 10 Dec 2026): take a breakout only if the signal close is already outside YESTERDAY's value area (UTC day,
+# 24 rows, 70%; vp_lib.day_va) in the breakout direction: a long above its VAH, a short below its VAL. No value area -> rule off.
+# Backtest without it: 509 trades, PF 2.39 (2021-24 2.16, 2025-26 2.71), +442R. Breakouts it skips had PF about 1.8.
+BO_STATS = {"period": "Jul 2021 - Nov 2026", "trades": 451, "per_week": 1.6, "profit_factor": 2.59, "pf_2021_24": 2.25, "pf_2025_26": 3.12,
+            "win_rate": 0.373, "avg_win_R": 4.29, "avg_loss_R": -0.98, "total_R": 443, "max_drawdown_R": -15}
 
 
 def bo_thresholds(bundle):
@@ -155,6 +161,15 @@ def bo_blocks(side, flt, fng):
         out["F&G"] = f"Fear & Greed {fng['value']} ({fng['class']}) is below {BO_FNG_MIN_LONG}: no longs"
     if fng and side == -1 and fng["value"] > BO_FNG_MAX_SHORT:
         out["F&G"] = f"Fear & Greed {fng['value']} ({fng['class']}) is above {BO_FNG_MAX_SHORT}: no shorts"
+    y, p, sym = flt.get("y_va"), flt.get("price"), flt.get("sym")
+    if y and p is not None and sym:                                 # value-area rule; no value area = rule off
+        VAL, VAH = y[0], y[2]
+        if side == 1 and not p > VAH:
+            out["value area"] = (f"price {f(p, sym)} is not above yesterday's value area high {f(VAH, sym)} "
+                                 f"(value area {f(VAL, sym)}-{f(VAH, sym)}): longs need a close above it")
+        if side == -1 and not p < VAL:
+            out["value area"] = (f"price {f(p, sym)} is not below yesterday's value area low {f(VAL, sym)} "
+                                 f"(value area {f(VAL, sym)}-{f(VAH, sym)}): shorts need a close below it")
     return out
 
 
@@ -218,6 +233,8 @@ def bo_step(sym, bundle, st, al, out, rng_state, inputs=None, thr_map=None):
     s["atr"] = float(D.atr.iloc[-1]); s["scored_to"] = str(last)
     thr = (thr_map or bo_thresholds(bundle))[sym]
     flt = bo_filters(fut_all); fng = MR.fear_greed()
+    va = va_rules(sym, last)                       # yesterday's value area for the value-area rule (None = rule off)
+    flt.update(sym=sym, price=float(fut.close.iloc[-1]), y_va=None if va["y"] is None else [float(x) for x in va["y"]])
     s["filters"] = {**flt, "fng": fng["value"] if fng else None, "fng_class": fng["class"] if fng else None,
                     "long": bo_blocks(1, flt, fng), "short": bo_blocks(-1, flt, fng), "at": str(last + pd.Timedelta(hours=1))}
     if not E.empty:
@@ -242,7 +259,7 @@ def bo_step(sym, bundle, st, al, out, rng_state, inputs=None, thr_map=None):
             if ok and why and s["pos"] is None:      # tell the user once, so a skipped breakout isn't a mystery
                 al.send(f"{sym} STRATEGY 2 · SKIPPED BREAKOUT {'LONG' if side > 0 else 'SHORT'} (no trade, nothing to do): {rec['what']} and the ML score "
                         f"{e.score:.2f} cleared the threshold {thr:.2f}, but {rec['why_not']}. In the backtest, breakouts skipped by these filters "
-                        f"earned far less (profit factor about 1.1-1.25, against 2.4 for the ones kept).")
+                        f"did worse (profit factor about 1.1-1.8, against 2.6 for the ones kept).")
             if not take: continue
             entry = float(D.close.iloc[-1]); atr = float(D.atr.iloc[-1]); stop = entry - side * 1.5 * atr
             same = sum(1 for k, v in st.items() if isinstance(v, dict) and v.get("pos") and v["pos"]["side"] == side)
@@ -259,8 +276,11 @@ def bo_step(sym, bundle, st, al, out, rng_state, inputs=None, thr_map=None):
             if broke_active or (lb and pd.Timestamp(lb) >= last - pd.Timedelta(hours=1)): warn = "\n" + STRONG_RANGE_WARNING
             age = (pd.Timestamp.now(tz="UTC") - t_in).total_seconds() / 60
             if age > 10: warn += f"\nNote: this signal is from the {t_in.tz_convert(SYD):%H:%M} Sydney close, {age:.0f} min ago. Check price hasn't run away from the entry."
+            y = flt.get("y_va")
             passed = (f"30-day move {flt['ret30d']:+.1%}, volatility {flt['vol_ratio']:.2f}x its 90-day norm, "
-                      + (f"Fear & Greed (yesterday) {fng['value']} ({fng['class']})" if fng else "Fear & Greed unavailable (gate off)"))
+                      + (f"Fear & Greed (yesterday) {fng['value']} ({fng['class']})" if fng else "Fear & Greed unavailable (gate off)")
+                      + (f", price {'above' if side > 0 else 'below'} yesterday's value area ({f(y[0], sym)}-{f(y[2], sym)})" if y
+                         else ", yesterday's value area unavailable (value-area rule off)"))
             txt = (f"{sym} STRATEGY 2 · TAKE BREAKOUT {'LONG' if side > 0 else 'SHORT'} now (ML score {e.score:.2f}, threshold {thr:.2f})\n"
                    f"Signal: {rec['what']}.\n"
                    f"Entry: market, about {f(entry, sym)}\n"
@@ -317,12 +337,17 @@ def mr_step(sym, mr, st, al, out, bst):
                      f"{'' if not fng else fng['value']}\n")
     except Exception as e:
         posn = None; s["positioning"] = {"error": str(e)[:200]}
+    fm = lambda v: f(v, sym)
+    w_now = va_rules(sym, last)["w"]                 # the 7-day value area for the value-area rule (None = rule off)
+    s["week_va"] = None if w_now is None else {"val": float(w_now[0]), "poc": float(w_now[1]), "vah": float(w_now[2]),
+                                               "from": str((last.floor("D") - pd.Timedelta(days=7)).date()), "to": str((last.floor("D") - pd.Timedelta(days=1)).date())}
     ev, pend = MR.detect(df, sym[:3], first=len(df) - 200, live=True)
     seen = set(); s["pending"] = []
     for p in pend:
         if (p["side"], p["t_p2"]) in seen: continue
         seen.add((p["side"], p["t_p2"]))
-        s["pending"].append({**p, "where": lvl_text(p["lvl"], p["side"]), "blocked": "; ".join(MR.blocks(p["side"], fng, posn, p.get("D_atr")).values()) or None})
+        s["pending"].append({**p, "where": lvl_text(p["lvl"], p["side"]),
+                             "blocked": "; ".join(MR.blocks(p["side"], fng, posn, p.get("D_atr"), price=p["neck"], wva=w_now, fmt=fm).values()) or None})
     since = pd.Timestamp(s["scored_to"]) if s["scored_to"] else last - pd.Timedelta(minutes=15)
     for x in ev:
         if x["kind"] != "confirmed" or not x["at_level"] or not (since < x["t"] <= last): continue
@@ -330,7 +355,8 @@ def mr_step(sym, mr, st, al, out, bst):
         side = x["side"]
         score = float(mr["booster"].predict(pd.DataFrame([x])[MR.FEATS].astype(float))[0]); thr = mr["thr"]
         fresh = x["t"] >= last - pd.Timedelta(minutes=15)                     # don't act on a signal more than one bar old
-        why = MR.blocks(side, fng, posn, x["D_atr"]); blocked = "; ".join(why.values())
+        wv = va_rules(sym, x["t"])["w"]
+        why = MR.blocks(side, fng, posn, x["D_atr"], price=float(x["entry"]), wva=wv, fmt=fm); blocked = "; ".join(why.values())
         take = score >= thr and s["pos"] is None and fresh and not blocked
         rec = {"t": str(x["t"] + pd.Timedelta(minutes=15)), "side": side, "where": lvl_text(x["lvl"], side), "score": round(score, 3),
                "thr": round(thr, 3), "taken": bool(take), "entry": float(x["entry"]), "stop": float(x["stop"]), "neck": float(x["neck"]),
@@ -374,7 +400,9 @@ def mr_step(sym, mr, st, al, out, bst):
                + (f"Fear & Greed (yesterday) {fng['value']} ({fng['class']})" if fng else "Fear & Greed unavailable (gate off)")
                + (f"; top-trader positioning z {rec['pos_z']:+.1f} vs 30 days (skip at {'+' if side > 0 else '-'}{MR.POS_MAX_Z} or beyond)"
                   if rec["pos_z"] is not None else "; positioning unavailable (rule off)")
-               + f"; {'W' if side > 0 else 'M'} depth {rec['depth']:.1f} ATR (needs more than {MR.MIN_DEPTH_ATR}).\n"
+               + f"; {'W' if side > 0 else 'M'} depth {rec['depth']:.1f} ATR (needs more than {MR.MIN_DEPTH_ATR})"
+               + (f"; price {'not above the 7-day value area high' if side > 0 else 'not below the 7-day value area low'} {f(wv[2] if side > 0 else wv[0], sym)}"
+                  if wv else "; 7-day value area unavailable (value-area rule off)") + ".\n"
                + f"Size: {MR.RISK}. {mr.get('bt', '')}{warn}")
         png = out / f"{sym}_mr_{last:%Y%m%d_%H%M}.png"
         try: RA.chart(df.iloc[-300:], None, sym, png, (x["t"], entry, f"S1 {'LONG' if side > 0 else 'SHORT'}", "#16a37a" if side > 0 else "#ff6f59"), stop=stop)
@@ -403,7 +431,7 @@ def write_dashboard(out, coins, rst, bst, recent15, feed, mst=None, mr_info=None
                               "bo_filters": b.get("filters"),
                               "mr": {"pos": m.get("pos"), "recent": m.get("recent", [])[:10], "pending": m.get("pending", [])[:6],
                                      "levels": m.get("levels", {}), "error": m.get("error"), "fng": m.get("fng"),
-                                     "positioning": m.get("positioning")}}
+                                     "positioning": m.get("positioning"), "week_va": m.get("week_va")}}
     data["closed"] = bst.get("closed", [])[-20:]
     data["mr_closed"] = (mst or {}).get("closed", [])[-20:]
     data["mr_info"] = mr_info or {}
@@ -429,12 +457,13 @@ def chart_klines(sym, tf, cache={}, lock=threading.Lock()):
     return out
 
 
-VP_DAYS = 8                       # whole UTC days of 1-minute bars kept for the dashboard's volume profile
+VP_DAYS = 9                       # whole UTC days of 1-minute bars kept: the dashboard shows the last 8; the value-area rules need the
+                                  # 7 full days before a signal's day, which can be 8 days back for a 23:45 bar checked after midnight
 
 
 def vp_bars(sym, cache={}, lock=threading.Lock()):
-    """Closed 1-minute futures bars [time, high, low, close, volume, taker-buy volume] for the dashboard's volume profile
-    only (no model or rule uses them): today's UTC day and the previous VP_DAYS - 1. Topped up at most every 20s."""
+    """Closed 1-minute futures bars [time, high, low, close, volume, taker-buy volume] for the dashboard's volume profile and the
+    two value-area rules: today's UTC day and the previous VP_DAYS - 1. Topped up at most every 20s."""
     with lock:
         hit = cache.get(sym)
         if hit and time.time() - hit[0] < 20: return hit[1]
@@ -450,6 +479,26 @@ def vp_bars(sym, cache={}, lock=threading.Lock()):
     bars = old + new
     with lock: cache[sym] = (time.time(), bars)
     return bars
+
+
+def va_rules(sym, t, cache={}, lock=threading.Lock()):
+    """Value areas the two value-area rules use for a signal on the bar that opened at t (UTC), from the same 1-minute bars as the
+    dashboard (vp_lib.py): "y" = yesterday's (the UTC day before t's day, 24 rows; Strategy 2), "w" = the 7 full UTC days before
+    t's day (Strategy 1). Each is (VAL, POC, VAH), or None if it can't be computed: then that rule is off and the alert says so."""
+    d = int(pd.Timestamp(t).timestamp() // VP.DAY_S)
+    with lock:
+        if (sym, d) in cache: return cache[(sym, d)]
+    out = {"day": d, "y": None, "w": None}
+    try:
+        b = np.asarray(vp_bars(sym), float)
+        if len(b):
+            tt, h, l, v = b[:, 0], b[:, 1], b[:, 2], b[:, 4]
+            out["y"] = VP.day_va(tt, h, l, v, d - 1); out["w"] = VP.week_va(tt, h, l, v, d - 1)
+    except Exception as e:
+        out["error"] = str(e)[:200]; print(f"{sym}: value areas unavailable ({out['error']}); the value-area rules are off for now")
+    if out["y"] is not None and out["w"] is not None:
+        with lock: cache[(sym, d)] = out                          # complete days never change, so keep the answer
+    return out
 
 
 def serve(folder, port, coins=()):
@@ -516,14 +565,15 @@ def main():
     print("Strategy 2 thresholds (" + ("top 15% of scores" if top15 else "model file's own, top ~7%") + "): "
           + ", ".join(f"{k[:3]} {v:.3f}" for k, v in bo_thr.items()))
     bo_info = {"thr": bo_thr, "top15": top15, "stats": BO_STATS, "trend_min": BO_TREND_MIN, "vol_max": BO_VOL_MAX,
-               "fng_min_long": BO_FNG_MIN_LONG, "fng_max_short": BO_FNG_MAX_SHORT, "check_h": BO_CHECK_H, "check_r": BO_CHECK_R, "max_h": BO_MAX_H}
+               "fng_min_long": BO_FNG_MIN_LONG, "fng_max_short": BO_FNG_MAX_SHORT, "check_h": BO_CHECK_H, "check_r": BO_CHECK_R, "max_h": BO_MAX_H,
+               "va_rule": True}
     mr = None
     try:
         mj = json.load(open(HERE / "mr_model.json"))
         bt = mj.get("rules_backtest") or mj.get("walk_forward")          # rules_backtest = the live rules (backtest_rules.py)
         mr = {"booster": lgb.Booster(model_file=str(HERE / "mr_model.txt")), "thr": mj["thr"], "bt": MR.backtest_text(bt)}
         mr_info = {"thr": mj["thr"], "trained_to": mj["trained_to"], "stats": bt, "risk": MR.RISK, "fng_min_long": MR.FNG_MIN_LONG,
-                   "fng_max_short": MR.FNG_MAX_SHORT, "pos_max_z": MR.POS_MAX_Z, "min_depth": MR.MIN_DEPTH_ATR}
+                   "fng_max_short": MR.FNG_MAX_SHORT, "pos_max_z": MR.POS_MAX_Z, "min_depth": MR.MIN_DEPTH_ATR, "va_rule": True}
     except Exception as e:
         mr_info = {"error": f"Strategy 1 model not loaded ({e}). Run: py train_mr.py"}
         print(mr_info["error"])

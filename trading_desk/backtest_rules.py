@@ -9,6 +9,9 @@ Rules simulated (same as mr_lib.manage + mr_lib.blocks as used in desk.py):
   crowding  skip if Binance top-trader accounts lean with the trade: z-score of the log top-trader account long/short ratio
             vs its own 30 days (5m data, usable 5 minutes after its stamp) x side >= POS_MAX_Z (0.5). Missing data passes.
   gate      skip longs if yesterday's Fear & Greed < 35, shorts if > 65 (alternative.me history)
+  value     skip longs whose entry is above the value-area high, shorts whose entry is below the value-area low, of the
+            7 full UTC days before the setup's day (vp_lib.week_va: the same code desk.py runs live). Missing data passes.
+            History: 1-minute bars for BTC; the ETH/SOL history files hold 5-minute bars (live uses 1-minute bars).
   exit      fixed stop; at 12h close out if below entry; else close after 72h
   coin      one Strategy 1 trade per coin at a time, coin free again as soon as the trade closes
   costs     0.1% of price per round trip
@@ -17,7 +20,23 @@ import json, sys
 from pathlib import Path
 import numpy as np, pandas as pd, requests
 HERE = Path(__file__).resolve().parent; sys.path.insert(0, str(HERE))
-import mr_lib as M, train_mr as T
+import mr_lib as M, train_mr as T, vp_lib as VP
+
+
+def week_va_pos(S):
+    """Each setup's entry against the 7-day value area (as in desk.py): 0 = at the near edge, 1 = at the far edge, NaN = no data."""
+    out = np.full(len(S), np.nan)
+    for coin in S.coin.unique():
+        d = pd.read_parquet(T.P / f"{T.PRE[coin]}futures_klines_1m.parquet", columns=["date", "high", "low", "volume"])
+        d = d.drop_duplicates("date").sort_values("date")
+        t = d.date.values.astype("datetime64[s]").astype(np.int64).astype(float)
+        h, l, v = (d[k].values.astype(float) for k in ("high", "low", "volume"))
+        bar_s = float(np.median(np.diff(t[:1000]))); cache = {}
+        for i in np.flatnonzero((S.coin == coin).values):
+            day = int(S.t.iloc[i].timestamp() // VP.DAY_S)
+            wva = VP.week_va(t, h, l, v, day - 1, bar_s=bar_s, cache=cache)
+            if wva is not None: out[i] = VP.position(float(S.entry.iloc[i]), int(S.side.iloc[i]), wva)
+    return out
 
 
 def fng_history():
@@ -63,9 +82,11 @@ def main():
     gate = ((S.side == 1) & (S.fng < M.FNG_MIN_LONG)) | ((S.side == -1) & (S.fng > M.FNG_MAX_SHORT))
     crowded = S.pos_z * S.side >= M.POS_MAX_Z                                       # missing positioning -> NaN -> passes
     shallow = S.D_atr <= M.MIN_DEPTH_ATR
-    print(f"setups {len(S)}: Fear & Greed gate removes {int(gate.sum())}, crowded positioning {int(crowded.sum())}, shallow {int(shallow.sum())}; "
-          f"positioning missing for {int(S.pos_z.isna().sum())}")
-    S = S[~gate & ~crowded & ~shallow].copy()
+    S["va_pos"] = week_va_pos(S)
+    value = S.va_pos > 1                                                             # missing value area -> NaN -> passes
+    print(f"setups {len(S)}: Fear & Greed gate removes {int(gate.sum())}, crowded positioning {int(crowded.sum())}, shallow {int(shallow.sum())}, "
+          f"beyond the 7-day value area {int(value.sum())}; positioning missing for {int(S.pos_z.isna().sum())}, value area for {int(S.va_pos.isna().sum())}")
+    S = S[~gate & ~crowded & ~shallow & ~value].copy()
     res = []
     for coin in S.coin.unique():
         b = T.load(coin); o, h, l, c = (b[k].values for k in ("open", "high", "low", "close"))
@@ -86,7 +107,8 @@ def main():
                  per_week=round(len(D) / ((D.t.max() - pd.Timestamp("2021-01-01", tz="UTC")).days / 7), 2),
                  pf_2021_24=pf(yr <= 2024), pf_2025_26=pf(yr >= 2025),
                  rules=(f"model top 20% + W/M depth > {M.MIN_DEPTH_ATR} ATR + skip crowded positioning (top-trader z x side >= {M.POS_MAX_Z}) + "
-                        f"Fear & Greed gate ({M.FNG_MIN_LONG}/{M.FNG_MAX_SHORT}, yesterday's print) + 12h time stop + 72h exit, coin free on exit, 0.1% costs"),
+                        f"Fear & Greed gate ({M.FNG_MIN_LONG}/{M.FNG_MAX_SHORT}, yesterday's print) + skip longs above / shorts below the 7-day value area + "
+                        f"12h time stop + 72h exit, coin free on exit, 0.1% costs"),
                  note="Filters chosen after looking at 2021-26 results: expect less live. Paper-trade first.")
     mj = json.load(open(HERE / "mr_model.json")); mj["rules_backtest"] = stats
     json.dump(mj, open(HERE / "mr_model.json", "w"), indent=1)
