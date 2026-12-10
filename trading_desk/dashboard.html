@@ -31,6 +31,9 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;padding:14p
 .tf{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;margin-left:10px;vertical-align:middle}
 .tf button{background:transparent;border:0;color:var(--mut);font:inherit;font-size:12px;padding:4px 10px;min-height:28px;cursor:pointer}
 .tf button[aria-pressed=true]{background:rgba(18,165,184,.2);color:#6fd6e4}
+.sel{background:transparent;border:1px solid var(--line);border-radius:7px;color:var(--mut);font:inherit;font-size:12px;padding:3px 6px;min-height:28px;margin-left:6px;vertical-align:middle;cursor:pointer}
+.sel option{background:var(--panel);color:var(--ink)}
+#cright{display:flex;gap:6px 14px;align-items:center;flex-wrap:wrap}
 .bar{height:6px;border-radius:3px;background:var(--loss);overflow:hidden;margin-top:3px}.bar i{display:block;height:100%;background:var(--win)}
 #nochart{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut)}
 .key{display:flex;flex-wrap:wrap;gap:4px 14px;padding:8px 12px;border-top:1px solid var(--line);font-size:12px;color:var(--mut)}
@@ -60,7 +63,7 @@ th{color:var(--mut);font-weight:500}td:first-child,th:first-child{text-align:lef
 <main>
   <section>
     <div id="chartwrap">
-      <div id="chartbar"><span><strong id="ctitle">BTCUSDT · 15m</strong><span class="tf" id="tf" role="group" aria-label="Timeframe"><button data-tf="5m" aria-pressed="false">5m</button><button data-tf="15m" aria-pressed="true">15m</button></span></span><span id="cprice" class="note" style="margin:0"></span></div>
+      <div id="chartbar"><span><strong id="ctitle">BTCUSDT · 15m</strong><span class="tf" id="tf" role="group" aria-label="Timeframe"><button data-tf="5m" aria-pressed="false">5m</button><button data-tf="15m" aria-pressed="true">15m</button></span><span class="tf" id="vpm" role="group" aria-label="Volume profile"><button data-vp="visible" aria-pressed="true">VPVR</button><button data-vp="daily" aria-pressed="false">Daily VP</button><button data-vp="off" aria-pressed="false">VP off</button></span><select class="sel" id="vprows" aria-label="Volume profile rows"><option value="24">24 rows</option><option value="48">48 rows</option><option value="96">96 rows</option></select></span><span id="cright"><span id="vphov" class="note" style="margin:0"></span><span id="cprice" class="note" style="margin:0"></span></span></div>
       <div id="chart"><div id="nochart">Loading chart…</div></div>
       <div class="key">
         <span><span class="sw" style="background:var(--teal)"></span>range top / bottom / middle</span>
@@ -71,6 +74,10 @@ th{color:var(--mut);font-weight:500}td:first-child,th:first-child{text-align:lef
         <span><span class="sw" style="background:#5b8def"></span>entry</span><span><span class="sw" style="background:var(--loss)"></span>stop</span>
         <span><span class="sw" style="background:linear-gradient(90deg,var(--win) 50%,var(--loss) 50%)"></span>delta per candle (taker buys − sells)</span>
         <span><span class="sw" style="background:#c9a7ff"></span>CVD (running delta)</span>
+        <span><span class="sw" style="height:8px;background:linear-gradient(90deg,rgba(22,163,122,.6) 50%,rgba(255,111,89,.6) 50%)"></span>volume profile: taker buys / sells (brighter rows = 70% value area)</span>
+        <span><span class="sw" style="background:#e6e9ef"></span>VP POC</span>
+        <span><span class="sw" style="background:repeating-linear-gradient(90deg,#9aa1b1 0 4px,transparent 4px 7px)"></span>VAH / VAL</span>
+        <span><span class="sw" style="background:repeating-linear-gradient(90deg,#e6e9ef 0 2px,transparent 2px 5px)"></span>naked daily POC</span>
       </div>
     </div>
     <div class="card" style="margin-top:14px"><h2>Alerts</h2><div class="feed" id="feed"></div></div>
@@ -80,6 +87,7 @@ th{color:var(--mut);font-weight:500}td:first-child,th:first-child{text-align:lef
     <div class="card" id="mr"><h2>2 · Strategy 1 · Mean reversion (W / M)</h2><div class="note">Waiting for data.</div></div>
     <div class="card" id="bo"><h2>3 · Strategy 2 · Breakout</h2><div class="note">Waiting for data.</div></div>
     <div class="card" id="of"><h2>Order flow</h2><div class="note">Waiting for data.</div></div>
+    <div class="card" id="vp"><h2>Volume profile</h2><div class="note">Waiting for data.</div></div>
   </aside>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
@@ -106,6 +114,98 @@ const fx=(v,s)=>v==null?"–":Number(v).toLocaleString("en-US",{minimumFractionD
 const syd=t=>new Intl.DateTimeFormat("en-AU",{timeZone:"Australia/Sydney",weekday:"short",hour:"2-digit",minute:"2-digit",hour12:false}).format(new Date(t));
 const NAMES={r24h:"24h",r3d:"3-day",r7d:"7-day",pday:"prev day",pweek:"prev week",asia:"Asia"};
 
+// ---------- volume profile: drawn for context only; no model or rule uses it ----------
+// Built from Binance futures 1-minute bars (desk.py /vp). Each bar's volume is spread evenly over the price rows its
+// high-low range covers; buys / sells are taker volume. Daily profiles use UTC days, like Binance's daily candles.
+const QS=new URLSearchParams(location.search),VPD=8,D1=86400,VPC={};
+let vpMode=QS.get("vp")||store.get("desk_vp")||"visible";if(!["visible","daily","off"].includes(vpMode))vpMode="visible";
+let vpRows=+(QS.get("rows")||store.get("desk_vp_rows")||24);if(![24,48,96].includes(vpRows))vpRows=24;
+let VP={vis:null,days:[],week:null,px:null,now:0},CT=[],vpRaf=0,vpAx=[],vpReq=null;
+const T0=b=>b[0],lb=(A,t,f)=>{let a=0,b=A.length;while(a<b){const m=(a+b)>>1;if((f?f(A[m]):A[m])<t)a=m+1;else b=m}return a};
+const utcDay=t=>new Intl.DateTimeFormat("en-AU",{timeZone:"UTC",weekday:"short",day:"numeric",month:"short"}).format(new Date(t*1000));
+const vfmt=v=>v.toLocaleString("en-US",{maximumFractionDigits:v<100?1:0});
+async function loadVP(){const s=coin,m=VPC[s]||(VPC[s]={bars:[],last:0,err:""});
+  try{const r=await fetch(`vp?sym=${s}&since=${m.last}&_=${Date.now()}`),j=await r.json();
+    if(!r.ok||!Array.isArray(j))throw new Error(j.error||r.status);
+    if(j.length){m.bars=m.bars.concat(j);m.last=j[j.length-1][0]}
+    const cut=(Math.floor(Date.now()/864e5)-(VPD-1))*D1;if(m.bars.length&&m.bars[0][0]<cut)m.bars=m.bars.slice(lb(m.bars,cut,T0));m.err=""}
+  catch(e){console.error("volume profile data",e);m.err="Volume profile data unavailable"+(m.bars.length?": showing the last data received.":". If you just updated the desk, restart desk.py.")}}
+function vpProf(B,t0,t1,n){const a=lb(B,t0,T0),b=lb(B,t1,T0);if(b<=a)return null;let lo=Infinity,hi=-Infinity;
+  for(let k=a;k<b;k++){if(B[k][2]<lo)lo=B[k][2];if(B[k][1]>hi)hi=B[k][1]}
+  if(!(hi>lo))return null;
+  const st=(hi-lo)/n,buy=new Float64Array(n),sell=new Float64Array(n),row=p=>Math.min(n-1,Math.max(0,Math.floor((p-lo)/st)));
+  for(let k=a;k<b;k++){const x=B[k],h=x[1],l=x[2],v=x[4],tb=x[5];if(!(v>0))continue;
+    if(!(h>l)){const i=row(l);buy[i]+=tb;sell[i]+=v-tb;continue}
+    for(let i=row(l),j=row(h);i<=j;i++){const f=(Math.min(h,lo+(i+1)*st)-Math.max(l,lo+i*st))/(h-l);if(f>0){buy[i]+=tb*f;sell[i]+=(v-tb)*f}}}
+  let poc=0,tot=0,max=0;for(let i=0;i<n;i++){const v=buy[i]+sell[i];tot+=v;if(v>buy[poc]+sell[poc])poc=i;if(v>max)max=v}
+  let u=poc,d=poc,acc=buy[poc]+sell[poc];      // value area: from the POC, keep adding the busier neighbouring row until 70% is inside
+  while(acc<.7*tot){const up=u<n-1?buy[u+1]+sell[u+1]:-1,dn=d>0?buy[d-1]+sell[d-1]:-1;if(up<0&&dn<0)break;if(up>=dn){u++;acc+=up}else{d--;acc+=dn}}
+  return{t0,t1,lo,st,n,buy,sell,tot,max,poc,vaL:d,vaH:u,pocPx:lo+(poc+.5)*st,val:lo+d*st,vah:lo+(u+1)*st}}
+function vpDaily(){const m=VPC[coin];VP.days=[];VP.week=null;VP.px=null;if(!m||!m.bars.length)return;
+  const B=m.bars,now=B[B.length-1][0]+60;VP.now=now;VP.px=B[B.length-1][3];
+  for(let d=Math.floor(B[0][0]/D1)*D1;d<now;d+=D1){const p=vpProf(B,d,d+D1,vpRows);if(p)VP.days.push(p)}
+  for(const p of VP.days){p.naked=false;if(p.t1>now)continue;p.naked=true;      // naked POC: no later bar has traded through it
+    for(let k=lb(B,p.t1,T0);k<B.length;k++)if(B[k][2]<=p.pocPx&&p.pocPx<=B[k][1]){p.naked=false;break}}
+  VP.week=vpProf(B,now-7*D1,now,vpRows)}
+function vpVisible(){VP.vis=null;const m=VPC[coin];if(!chart||!CT.length||!m||!m.bars.length)return;
+  const r=chart.timeScale().getVisibleLogicalRange();if(!r)return;
+  const i0=Math.max(0,Math.ceil(r.from)),i1=Math.min(CT.length-1,Math.floor(r.to));if(i1<i0)return;
+  VP.vis=vpProf(m.bars,CT[i0],i1===CT.length-1?Infinity:CT[i1]+TFM[tf]*60,vpRows)}      // latest candle in view: include every minute up to now
+const vpNaked=()=>VP.px==null?[]:VP.days.filter(p=>p.naked).sort((a,b)=>Math.abs(a.pocPx-VP.px)-Math.abs(b.pocPx-VP.px));
+function vpAxisBuild(){const L=[],mk=(px,bg,fg)=>L.push({coordinate:()=>{const y=cs&&cs.priceToCoordinate(px);return y==null?-1e4:y},
+    visible:()=>!!cs&&cs.priceToCoordinate(px)!=null,text:()=>fx(px,coin),textColor:()=>fg,backColor:()=>bg});
+  if(vpMode==="visible"&&VP.vis){const p=VP.vis;mk(p.pocPx,"#e6e9ef","#0f131c");mk(p.vah,"#3a4152","#e6e9ef");mk(p.val,"#3a4152","#e6e9ef")}
+  if(vpMode==="daily"){const t=VP.days[VP.days.length-1];if(t)mk(t.pocPx,"#e6e9ef","#0f131c");for(const p of vpNaked().slice(0,3))mk(p.pocPx,"#3a4152","#e6e9ef")}
+  vpAx=L}
+function vpPaint(s){if(vpMode==="off"||!cs||!chart)return;const c=s.context,hr=s.horizontalPixelRatio,vr=s.verticalPixelRatio,W=s.mediaSize.width,Y=p=>cs.priceToCoordinate(p);
+  const hist=(p,x,wMax,dir)=>{for(let i=0;i<p.n;i++){const v=p.buy[i]+p.sell[i];if(!(v>0))continue;const yt=Y(p.lo+(i+1)*p.st),yb=Y(p.lo+i*p.st);if(yt==null||yb==null)continue;
+      const y0=Math.round((yt+(yb-yt>=4?1:0))*vr),h=Math.max(1,Math.round(yb*vr)-y0),w=wMax*v/p.max,wb=w*p.buy[i]/v,a=i>=p.vaL&&i<=p.vaH?.55:.22;
+      c.fillStyle=`rgba(22,163,122,${a})`;c.fillRect(Math.round((dir<0?x-wb:x)*hr),y0,Math.max(1,Math.round(wb*hr)),h);
+      c.fillStyle=`rgba(255,111,89,${a})`;c.fillRect(Math.round((dir<0?x-w:x+wb)*hr),y0,Math.max(1,Math.round((w-wb)*hr)),h)}};
+  const line=(px,x0,x1,col,dash)=>{const y=Y(px);if(y==null||!(x1>x0))return;const yy=Math.round(y*vr)+.5;
+    c.save();c.strokeStyle=col;c.lineWidth=Math.max(1,Math.floor(hr));c.setLineDash(dash.map(d=>d*hr));c.beginPath();c.moveTo(Math.round(x0*hr),yy);c.lineTo(Math.round(x1*hr),yy);c.stroke();c.restore()};
+  const tag=(t,px,x)=>{const y=Y(px);if(y==null)return;c.save();c.font=`${Math.round(11*vr)}px -apple-system,"Segoe UI",sans-serif`;c.textAlign="right";c.textBaseline="bottom";
+    c.fillStyle="#e6e9ef";c.fillText(t,Math.round(x*hr),Math.round((y-2)*vr));c.restore()};
+  if(vpMode==="visible"&&VP.vis){const p=VP.vis,w=Math.min(W*.25,280);hist(p,W,w,-1);
+    line(p.pocPx,0,W,"rgba(230,233,239,.85)",[]);line(p.vah,0,W,"rgba(154,161,177,.8)",[4,4]);line(p.val,0,W,"rgba(154,161,177,.8)",[4,4]);
+    tag("VP POC",p.pocPx,W-w-6);tag("VAH",p.vah,W-w-6);tag("VAL",p.val,W-w-6)}
+  if(vpMode==="daily"){const ts=chart.timeScale(),X=i=>ts.logicalToCoordinate(i),c0=X(0),c1=X(1);if(c0==null||c1==null)return;
+    const half=(c1-c0)/2;      // whole bar indices only: this chart version returns 0 for fractional positions
+    for(const p of VP.days){const i0=lb(CT,p.t0),i1=lb(CT,p.t1)-1,xe=X(i1)==null?null:X(i1)+half;
+      if(i1>=i0){const x0=X(i0)==null?null:X(i0)-half;if(x0!=null&&xe!=null){hist(p,x0,(xe-x0)*.45,1);
+        line(p.pocPx,x0,xe,"rgba(230,233,239,.85)",[]);line(p.vah,x0,xe,"rgba(154,161,177,.7)",[4,4]);line(p.val,x0,xe,"rgba(154,161,177,.7)",[4,4])}}
+      if(p.naked&&xe!=null){line(p.pocPx,Math.max(0,xe),W,"rgba(230,233,239,.7)",[2,3]);tag("naked POC "+utcDay(p.t0),p.pocPx,W-6)}}
+    const t=VP.days[VP.days.length-1];if(t)tag("POC today",t.pocPx,W-6)}}
+const VPV=[{zOrder:()=>"bottom",renderer:()=>({draw:t=>t.useBitmapCoordinateSpace(s=>{try{vpPaint(s)}catch(e){console.error("volume profile paint",e)}})})}];
+const vpPrim={attached:p=>{vpReq=p.requestUpdate},detached:()=>{vpReq=null},paneViews:()=>VPV,priceAxisViews:()=>vpAx};
+function vpRedraw(){vpAxisBuild();if(vpReq)vpReq()}
+function vpHover(prm){const el=$("vphov");if(!el)return;let txt="";
+  if(vpMode!=="off"&&prm&&prm.point&&cs){const px=cs.coordinateToPrice(prm.point.y),t=prm.time;
+    const p=vpMode==="visible"?VP.vis:t!=null?VP.days.find(d=>t>=d.t0&&t<d.t1):null;
+    if(p&&px!=null&&px>=p.lo&&px<=p.lo+p.n*p.st){const i=Math.min(p.n-1,Math.floor((px-p.lo)/p.st)),v=p.buy[i]+p.sell[i];
+      txt=`VP ${fx(p.lo+i*p.st,coin)}–${fx(p.lo+(i+1)*p.st,coin)}: ${vfmt(v)} ${UNIT(coin)}, ${v?Math.round(p.buy[i]/v*100):0}% taker buys${i===p.poc?" · POC":i>=p.vaL&&i<=p.vaH?" · in value area":""}`}}
+  el.textContent=txt}
+function vpCard(){const m=VPC[coin];let h=`<h2>Volume profile · ${vpRows} rows · 70% value area</h2>`;
+  if(!m||!m.bars.length){$("vp").innerHTML=h+`<p class="note ${m&&m.err?"neg":""}">${esc(m&&m.err||"Loading 1-minute volume from Binance…")}</p>`;return}
+  const px=VP.px,dd=VP.days,td=dd[dd.length-1],yd=dd.length>1?dd[dd.length-2]:null;
+  const sp=p=>p?`${esc(syd(p.t0*1000))} – ${p.t1>=VP.now?"now":esc(syd(p.t1*1000))}`:"";
+  const row=(n,p)=>`<tr><td>${n}<div class="note" style="margin:0">${sp(p)}</div></td><td>${p?fx(p.val,coin):"–"}</td><td>${p?fx(p.pocPx,coin):"–"}</td><td>${p?fx(p.vah,coin):"–"}</td></tr>`;
+  if(m.err)h+=`<p class="note neg" style="margin-top:0">${esc(m.err)}</p>`;
+  h+=`<table><thead><tr><th>Profile</th><th>VAL</th><th>POC</th><th>VAH</th></tr></thead><tbody>${row("Visible chart",VP.vis)}${row("Today so far (UTC day)",td)}${row("Yesterday (UTC day)",yd)}${row("Last 7 days",VP.week)}</tbody></table>`;
+  const at=p=>px>p.vah?"above":px<p.val?"below":"inside";
+  if(px!=null&&yd&&VP.week)h+=`<p class="note">Price ${fx(px,coin)} is <b>${at(yd)}</b> yesterday's value area and <b>${at(VP.week)}</b> the 7-day value area.</p>`;
+  const nk=vpNaked().slice(0,4);
+  h+=nk.length?`<table style="margin-top:8px"><thead><tr><th>Naked daily POCs (not traded since)</th><th>Price</th><th>Distance</th></tr></thead><tbody>${nk.map(p=>`<tr><td>${esc(utcDay(p.t0))}</td><td>${fx(p.pocPx,coin)}</td><td>${((p.pocPx/px-1)*100).toFixed(2)}%</td></tr>`).join("")}</tbody></table>`
+    :`<p class="note">No naked daily POCs in the last 7 days: price has traded back through every one.</p>`;
+  h+=`<p class="note">Built from Binance futures 1-minute bars: each bar's volume is spread over the price rows it covered, and buys / sells are taker volume. Daily profiles use UTC days (they start at 11:00 Sydney in summer, 10:00 in winter), like Binance's daily candles. TradingView's levels can differ slightly; they match best on BINANCE:${coin}.P with the same row count. Hover over the chart to read a row.</p>
+    <p class="note">Context only: volume profile isn't an input to the tested models or rules, and no edge from it has been tested on this data.</p>`;
+  $("vp").innerHTML=h}
+function vpAll(){vpDaily();vpVisible();vpCard();vpRedraw()}
+function vpSchedule(){if(vpRaf)return;vpRaf=requestAnimationFrame(()=>{vpRaf=0;try{vpVisible();vpCard();vpRedraw()}catch(e){console.error("volume profile",e)}})}
+function setVp(m){vpMode=m;store.set("desk_vp",m);document.querySelectorAll("#vpm button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.vp===m));$("vphov").textContent="";vpRedraw()}
+$("vpm").onclick=e=>{const b=e.target.closest("button");if(b&&b.dataset.vp!==vpMode)setVp(b.dataset.vp)};
+$("vprows").onchange=e=>{vpRows=+e.target.value;store.set("desk_vp_rows",String(vpRows));try{vpAll()}catch(err){console.error("volume profile",err)}};
+
 function initChart(){if(!window.LightweightCharts){$("nochart").textContent="Chart library didn't load (no internet?). The cards still update.";return}
   $("nochart").remove();
   chart=LightweightCharts.createChart($("chart"),{autoSize:true,layout:{background:{type:"solid",color:"#161b26"},textColor:"#b2b5be"},
@@ -118,7 +218,8 @@ function initChart(){if(!window.LightweightCharts){$("nochart").textContent="Cha
   ds=chart.addHistogramSeries({priceScaleId:"delta",priceLineVisible:false,lastValueVisible:false,priceFormat:{type:"volume"}});
   chart.priceScale("delta").applyOptions({scaleMargins:{top:.68,bottom:.15}});
   cv=chart.addLineSeries({priceScaleId:"cvd",color:"#c9a7ff",lineWidth:2,priceLineVisible:false,lastValueVisible:false,priceFormat:{type:"volume"}});
-  chart.priceScale("cvd").applyOptions({scaleMargins:{top:.87,bottom:.02}})}
+  chart.priceScale("cvd").applyOptions({scaleMargins:{top:.87,bottom:.02}});
+  cs.attachPrimitive(vpPrim);chart.timeScale().subscribeVisibleLogicalRangeChange(vpSchedule);chart.subscribeCrosshairMove(vpHover)}
 
 const MRP=c=>(c.mr||{}).pos;
 const pchip=(p,lab)=>`<span class="chip ${p.side>0?"l":"s"}">${lab} ${p.side>0?"long":"short"} ${(p.R_now>=0?"+":"")+(p.R_now||0).toFixed(1)}R</span>`;
@@ -128,10 +229,10 @@ function tabs(){if(!DATA.coins[coin])coin=Object.keys(DATA.coins)[0];$("tabs").i
     if(!chip&&((c.mr||{}).pending||[]).length)chip=`<span class="chip amb">W/M forming</span>`;
     if(!chip&&c.range)chip=`<span class="chip r">range ${Math.round(c.range.p*100)}%</span>`;if(!chip)chip=`<span class="chip">watching</span>`;
     return`<button class="tab" data-s="${s}" aria-pressed="${s===coin}">${s.replace("USDT","")} ${chip}</button>`}).join("")}
-$("tabs").onclick=e=>{const b=e.target.closest("button");if(!b)return;coin=b.dataset.s;render();if(tf==="5m")load5().then(render)};
+$("tabs").onclick=e=>{const b=e.target.closest("button");if(!b)return;coin=b.dataset.s;$("vphov").textContent="";render();Promise.all([load5(),loadVP()]).then(render)};
 
 function draw(){if(!cs)return;const c=DATA.coins[coin];lines.forEach(l=>cs.removePriceLine(l));lines=[];
-  const K=candles();const bars=K.map(k=>({time:k[0],open:k[1],high:k[2],low:k[3],close:k[4]}));cs.setData(bars);
+  const K=candles();const bars=K.map(k=>({time:k[0],open:k[1],high:k[2],low:k[3],close:k[4]}));cs.setData(bars);CT=bars.map(b=>b.time);
   cs.applyOptions({priceFormat:{type:"price",precision:DEC[coin],minMove:1/10**DEC[coin]}});
   const F=flow(K);let run=0;
   ds.setData(F.map(x=>({time:x.t,value:x.d,color:x.d>=0?"rgba(22,163,122,.75)":"rgba(255,111,89,.75)"})));
@@ -234,11 +335,13 @@ function ofCard(){const F=flow(candles()),ph=60/TFM[tf];let h=`<h2>Order flow ·
 function feed(){$("feed").innerHTML=DATA.feed.slice().reverse().map(f=>`<div><time>${esc(syd(f.t))}</time>${esc(f.text)}</div>`).join("")||'<span class="note">No alerts yet. Range, breakout and trade alerts appear here.</span>'}
 
 // each part draws on its own, so one failure can't blank the rest of the page
-function render(){if(!DATA)return;for(const f of [tabs,draw,rgCard,mrCard,boCard,ofCard,feed]){try{f()}catch(e){console.error(f.name,e)}}}
+function render(){if(!DATA)return;for(const f of [tabs,draw,vpAll,rgCard,mrCard,boCard,ofCard,feed]){try{f()}catch(e){console.error(f.name,e)}}}
 async function load(){try{const r=await fetch("data.json?"+Date.now());if(!r.ok)throw 0;DATA=await r.json();await load5();
     $("upd").textContent="Updated "+syd(DATA.updated)+" Sydney · refreshes every 15 min"+(tf==="5m"?" · 5m chart every 30s":"");render()}
-  catch(e){$("upd").textContent="Waiting for desk.py to write its first update…"}}
+  catch(e){$("upd").textContent="Waiting for desk.py to write its first update…"}
+  try{await loadVP();vpAll()}catch(e){console.error("volume profile",e)}}
 document.querySelectorAll("#tf button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.tf===tf));
+document.querySelectorAll("#vpm button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.vp===vpMode));$("vprows").value=String(vpRows);
 initChart();load();setInterval(load,30000);
 }
 </script>

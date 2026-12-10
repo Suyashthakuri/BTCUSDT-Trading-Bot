@@ -54,6 +54,31 @@ Keep the token out of files, chats and screenshots; anyone who has it can send m
 
 **Sizing:** use 1% risk per trade. If another trade in the same direction is already open on a different coin, the alert tells you to split the risk, matching the backtest.
 
+## Volume profile (on the chart)
+The chart can draw a volume profile, like TradingView's. Use the buttons above the chart:
+- **VPVR:** one profile for the part of the chart you're looking at, drawn on the right. It updates as you scroll or zoom.
+- **Daily VP:** one profile per UTC day, drawn inside that day, plus dotted lines for naked POCs. A UTC day starts at 11:00 Sydney in summer and 10:00 in winter.
+- **VP off:** hides it.
+- The **rows** menu sets the detail: 24, 48 or 96 rows.
+
+How to read it:
+- **Rows:** the green part of each row is taker buying and the red part taker selling. Brighter rows are the value area, where 70% of the volume traded.
+- **POC** (solid white line): the price with the most volume. **VAH / VAL** (dashed lines): the top and bottom of the value area.
+- **Naked POC:** a past day's POC that price hasn't traded through since.
+- **Hover** over the chart to see a row's volume and its share of taker buys.
+- **The Volume profile card** lists the VAL / POC / VAH for:
+  - the visible chart
+  - today so far
+  - yesterday
+  - the last 7 days
+
+  It also says whether price is above, inside or below yesterday's and the 7-day value area, and lists the nearest naked POCs.
+
+Notes:
+- **Data:** it's built from Binance futures 1-minute bars covering the last 8 UTC days. desk.py fetches them only while the dashboard is open. Each bar's volume is spread evenly over the rows its high–low range covers.
+- **Versus TradingView:** levels can differ a little because of different data and row boundaries. They match best on BINANCE:BTCUSDT.P (or ETHUSDT.P, SOLUSDT.P) with the same number of rows.
+- **Context only:** no model or rule uses it, and no edge from it has been tested on this data.
+
 ## The rules in use (since 10 Dec 2026)
 Both strategies run the "recommended" rule set from the 10 Dec 2026 research. The ML models are unchanged; the new rules decide which of their signals to take and when to get out.
 

@@ -17,6 +17,8 @@ What it does (runs every 15 minutes, models run at each hour close). Three thing
              and the result in R.
   Rules switched on 10 Dec 2026 (the "recommended" set): backtest 2021-26 about 3.1 trades a week, profit factor 2.22 combined.
   DASHBOARD  http://localhost:8765  - open it in VS Code: Ctrl+Shift+P -> "Simple Browser: Show" -> paste the address.
+             The chart can also show a volume profile (visible range or daily) from Binance 1-minute futures volume.
+             It is display only: no model or rule uses it.
 
 Run:   python desk.py                       (all three coins)
        python desk.py --coins BTCUSDT ETHUSDT
@@ -427,6 +429,29 @@ def chart_klines(sym, tf, cache={}, lock=threading.Lock()):
     return out
 
 
+VP_DAYS = 8                       # whole UTC days of 1-minute bars kept for the dashboard's volume profile
+
+
+def vp_bars(sym, cache={}, lock=threading.Lock()):
+    """Closed 1-minute futures bars [time, high, low, close, volume, taker-buy volume] for the dashboard's volume profile
+    only (no model or rule uses them): today's UTC day and the previous VP_DAYS - 1. Topped up at most every 20s."""
+    with lock:
+        hit = cache.get(sym)
+        if hit and time.time() - hit[0] < 20: return hit[1]
+    now_ms = int(time.time() * 1000)
+    start_ms = (now_ms // 86_400_000 - (VP_DAYS - 1)) * 86_400_000
+    old = [b for b in (hit[1] if hit else []) if b[0] * 1000 >= start_ms]
+    if old and now_ms - old[-1][0] * 1000 < 1400 * 60_000:          # one request tops up to 1,500 minutes
+        rows = RA.get("/fapi/v1/klines", {"symbol": sym, "interval": "1m", "startTime": old[-1][0] * 1000 + 60_000, "limit": 1500})
+    else:
+        old, rows = [], RA.klines(sym, "/fapi/v1/klines", "1m", (now_ms - start_ms) // 60_000 + 1)
+    new = [[int(r[0]) // 1000, float(r[2]), float(r[3]), float(r[4]), float(r[5]), float(r[9])] for r in rows
+           if int(r[0]) >= start_ms and int(r[0]) + 60_000 <= now_ms and (not old or int(r[0]) // 1000 > old[-1][0])]
+    bars = old + new
+    with lock: cache[sym] = (time.time(), bars)
+    return bars
+
+
 def serve(folder, port, coins=()):
     from urllib.parse import urlparse, parse_qs
 
@@ -438,12 +463,15 @@ def serve(folder, port, coins=()):
 
         def do_GET(self):
             u = urlparse(self.path)
-            if u.path != "/klines": return super().do_GET()
+            if u.path not in ("/klines", "/vp"): return super().do_GET()
             q = parse_qs(u.query); sym = q.get("sym", [""])[0]; tf = q.get("tf", [""])[0]
-            if sym not in coins or tf not in TF_MIN:
+            if sym not in coins or (u.path == "/klines" and tf not in TF_MIN):
                 self.send_error(400, "unknown coin or timeframe"); return
+            try: since = int(q.get("since", ["0"])[0] or 0)
+            except ValueError: self.send_error(400, "since must be a unix time in seconds"); return
             try:
-                body = json.dumps(chart_klines(sym, tf)).encode(); code = 200
+                rows = [b for b in vp_bars(sym) if b[0] > since] if u.path == "/vp" else chart_klines(sym, tf)
+                body = json.dumps(rows).encode(); code = 200
             except Exception as e:
                 body = json.dumps({"error": str(e)}).encode(); code = 502
             self.send_response(code); self.send_header("Content-Type", "application/json")

@@ -10,7 +10,7 @@ A trading desk that runs on your own Windows PC and watches the Binance USDT-mar
 
 ![The trading desk dashboard](trading_desk/preview_dashboard.png)
 
-*The dashboard on 10 Dec 2026 at 17:15 Sydney time. After a 35% fall in a month, the filters were blocking almost every trade, so nothing was open.*
+*The dashboard on 10 Dec 2026 at 20:15 Sydney time, with the visible-range volume profile on the right of the chart. After a 35% fall in a month, the filters were blocking almost every trade, so nothing was open.*
 
 ## Contents
 
@@ -40,6 +40,12 @@ The desk checks the market every 15 minutes and runs its models at every hourly 
 | **3 · Strategy 2: breakout** | A 1-hour close beyond the 24-hour, 3-day, 7-day, previous-day, previous-week or Asia-session high or low. Its score must be in the coin's top 15% of the breakout model, and it must pass three filters. | The main strategy: 1% risk |
 
 For each trade it gives you the entry, the stop, the checks and the exit time. It then follows the trade until it's closed and reports the result in R, the multiple of what you risked: +2R means you made twice your risk.
+
+The dashboard chart also shows two things for your own reading:
+- **Order flow:** taker delta and CVD.
+- **A volume profile,** like TradingView's: either for the visible range (VPVR) or one per day. It marks the POC, the value area and naked POCs.
+
+No model or rule uses either of them.
 
 Since 10 Dec 2026 both strategies use the "recommended" rule set. In the 2021–26 backtest they took about **3.1 trades a week** together, with a **profit factor of 2.22** (gross profit ÷ gross loss). See [Backtest results](#backtest-results).
 
@@ -137,7 +143,7 @@ Everything the desk needs to run is included, the trained models too.
    Dashboard: http://localhost:8765   (VS Code: Ctrl+Shift+P -> Simple Browser: Show)
    ```
 
-3. Open the dashboard: press **Ctrl+Shift+P**, type **Simple Browser: Show**, press Enter, and enter `http://localhost:8765`. You can drag that tab beside your code, or open the same address in Chrome or Edge. Click **BTC**, **ETH** or **SOL** at the top right to switch coins.
+3. Open the dashboard: press **Ctrl+Shift+P**, type **Simple Browser: Show**, press Enter, and enter `http://localhost:8765`. You can drag that tab beside your code, or open the same address in Chrome or Edge. Click **BTC**, **ETH** or **SOL** at the top right to switch coins. Above the chart, **VPVR**, **Daily VP** and **VP off** switch the volume profile, and the rows menu sets its detail. See [Volume profile](trading_desk/README.md#volume-profile-on-the-chart) for how to read it.
 4. **Leave the terminal running.** The desk checks every 15 minutes and runs the models at each hourly close. The dashboard refreshes by itself.
 5. **Keep the PC awake.** The desk can't alert you while the PC sleeps. In the Windows power settings, set sleep to **Never** while plugged in.
 
@@ -351,6 +357,7 @@ git push
 | The dashboard won't load | The desk isn't running: start it again. If you used `--port`, open the address the terminal printed. |
 | An error about port 8765 or `WinError 10048` | Another desk is already running. Keep that one and close this terminal. |
 | `BTCUSDT: error …` lines | Usually a short network problem; the desk tries again at the next 15-minute check. If it keeps happening with HTTP 451 or 403, Binance's API is blocked where you are. |
+| The Volume profile card says "data unavailable" | The dashboard needs the latest `desk.py`: stop the desk and start it again. If it keeps happening, the PC can't reach Binance right now. |
 | `Strategy 1 model not loaded` | `mr_model.txt` or `mr_model.json` is missing or damaged. Download them again from this repository. |
 | `WARNING: breakout_model.joblib was trained to …` | The breakout model file was replaced. See [History data and retraining](#history-data-and-retraining). |
 | No alerts for days | Often normal: in rough markets the filters block almost everything. The dashboard's **Filters now** table shows what's blocked, and every skipped setup is logged. Also check that the PC didn't go to sleep. |
