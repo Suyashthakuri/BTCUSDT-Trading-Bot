@@ -8,8 +8,8 @@ One script watches all three coins and runs a live dashboard you open inside VS 
 Both strategies use the "recommended" rule set since 10 Dec 2026. In the 2021–26 backtest they took about 3.1 trades a week together, with a combined profit factor of 2.22 (see [The rules in use](#the-rules-in-use-since-10-dec-2026)).
 
 ## Set up (once)
-1. Install **Python 3.11–3.13** (python.org, and tick "Add to PATH") and **VS Code** with the **Python** extension.
-2. Unzip this folder, then in VS Code use **File → Open Folder** to open it.
+1. Install **Python 3.11–3.14** (python.org, and tick "Add to PATH"; tested on 3.14) and **VS Code** with the **Python** extension.
+2. In VS Code, use **File → Open Folder** to open this `trading_desk` folder. The two tasks below only appear when it's the folder you opened.
 3. Run **Terminal → Run Task → "Install trading desk packages"**. The model needs `scikit-learn==1.9.1` exactly, so keep that version.
 
 ## Start it
@@ -143,7 +143,7 @@ This version drops three inputs that need 84 days of positioning history, becaus
 - **Your own record:** every qualifying setup, whether taken or skipped (and why), is logged in `mr_setups_log.csv`. Binance positioning is logged every 15 minutes in `positioning_log.csv`, because Binance keeps only 30 days of it.
 - **Without the ML filter, the same W/M setups lose money after costs.**
 - **Live check:** the live code reproduced the history's setups and take/skip decisions on 95–100% of late-November 2026 setups.
-- **Retraining:** `py train_mr.py` rebuilds the model from `btc_data\parquet` and rewrites `mr_model.json` with fresh backtest figures. It then runs `backtest_rules.py`, which re-computes the current-rules figures. You can also run `py backtest_rules.py` on its own; it doesn't change the model.
+- **Retraining:** `python train_mr.py` rebuilds the model from `btc_data\parquet` and rewrites `mr_model.json` with fresh backtest figures. It then runs `backtest_rules.py`, which re-computes the current-rules figures. You can also run `python backtest_rules.py` on its own; it doesn't change the model. Both need `pyarrow` to read the history (`python -m pip install pyarrow`).
 
 ## Files
 - `desk.py`: the desk (data, all models, Strategy 2 rules and filters, alerts, dashboard server)
