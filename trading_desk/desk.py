@@ -437,7 +437,14 @@ def write_dashboard(out, coins, rst, bst, recent15, feed, mst=None, mr_info=None
     data["mr_info"] = mr_info or {}
     data["bo_info"] = bo_info or {}
     data["feed"] = feed[-40:]
-    tmp = out / "data.json.tmp"; tmp.write_text(json.dumps(data, default=str)); tmp.replace(out / "data.json")
+    tmp = out / "data.json.tmp"; tmp.write_text(json.dumps(data, default=str))
+    # Windows refuses the swap while another program (e.g. the dashboard fetching data.json) has the file open: retry briefly
+    for i in range(20):
+        try:
+            tmp.replace(out / "data.json"); return
+        except PermissionError:
+            time.sleep(0.25)
+    print("dashboard: data.json was busy, skipped this update (the next one comes in 15 minutes)")
 
 
 TF_MIN = {"5m": 5, "15m": 15}
@@ -606,7 +613,10 @@ def main():
                     print(f"{sym}: strategy 1 error {e}"); st["meanrev"].setdefault(sym, {})["error"] = str(e)
         st["ranges"] = {k: v for k, v in st["ranges"].items()}
         json.dump(st, open(sf, "w"), default=str, indent=1)
-        write_dashboard(out, a.coins, st["ranges"], st["breakouts"], recent15, al.items, st["meanrev"], mr_info, bo_info)
+        try:   # a dashboard file problem must never stop the alerts
+            write_dashboard(out, a.coins, st["ranges"], st["breakouts"], recent15, al.items, st["meanrev"], mr_info, bo_info)
+        except Exception as e:
+            print(f"dashboard: could not write data.json ({e}); alerts keep running")
         first = False
         now = datetime.now(timezone.utc)
         nxt = now.replace(minute=now.minute - now.minute % 15, second=40, microsecond=0)
