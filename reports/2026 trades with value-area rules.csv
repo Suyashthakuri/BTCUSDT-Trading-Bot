@@ -1,0 +1,114 @@
+entry_time_utc,strategy,coin,side,setup,entry,stop,exit_time_utc,hours_held,result_R,risk_pct,result_pct_of_account
+2026-01-07 10:00,S2 breakout,SOL,short,break of Asia low,136.78,139.11,2026-01-08 22:00,36,-1.08,1.0,-1.08
+2026-01-07 10:00,S2 breakout,ETH,short,break of Asia low,3198.28,3240.74,2026-01-10 10:00,72,2.34,0.5,1.17
+2026-01-08 06:15,S1 mean reversion,BTC,short,M at prev-week high,90491.8,91684.57,2026-01-08 18:15,12,-0.61,0.25,-0.15
+2026-01-08 14:45,S1 mean reversion,SOL,short,M at prev-week high,133.18,136.23,2026-01-08 16:00,1,-1.04,0.25,-0.26
+2026-01-16 21:30,S1 mean reversion,ETH,long,W at prev-day low,3291.09,3250.39,2026-01-19 00:15,51,-1.08,0.25,-0.27
+2026-01-19 00:00,S2 breakout,SOL,short,break of 24h + 3-day low,137.79,139.24,2026-01-19 17:00,17,2.35,1.0,2.35
+2026-01-19 01:00,S2 breakout,ETH,short,break of prev-day + 3-day low,3210.67,3248.04,2026-01-21 20:00,67,4.47,0.5,2.24
+2026-01-25 17:00,S2 breakout,SOL,short,break of 3-day + 7-day low,122.69,123.94,2026-01-26 05:00,12,-0.4,1.0,-0.4
+2026-01-28 23:45,S1 mean reversion,SOL,short,M at prev-day high,125.12,127.87,2026-01-31 23:45,72,7.17,0.25,1.79
+2026-01-29 01:30,S1 mean reversion,ETH,short,M at prev-day high,2994.89,3039.26,2026-02-01 01:30,72,12.19,0.25,3.05
+2026-01-29 16:00,S2 breakout,ETH,short,break of 3-day low,2822.65,2863.82,2026-02-01 04:00,60,8.93,1.0,8.93
+2026-02-03 03:00,S1 mean reversion,BTC,short,M at prev-day high,77774.8,79367.04,2026-02-06 03:00,72,8.0,0.25,2.0
+2026-02-23 02:00,S2 breakout,ETH,short,break of prev-week + 3-day + 7-day low,1854.93,1880.74,2026-02-23 07:00,5,-1.1,1.0,-1.1
+2026-02-23 02:00,S2 breakout,SOL,short,break of prev-week + 7-day low,77.88,79.24,2026-02-23 08:00,6,-1.08,0.33,-0.36
+2026-02-23 02:00,S2 breakout,BTC,short,break of prev-week + 3-day + 7-day low,64387.2,65092.82,2026-02-23 06:00,4,-1.13,0.5,-0.56
+2026-03-19 08:00,S2 breakout,BTC,short,break of Asia + prev-day + 24h + 3-day low,70145.1,70980.08,2026-03-20 08:00,24,-0.92,1.0,-0.92
+2026-03-22 00:00,S1 mean reversion,SOL,short,M at prev-day high,87.5,90.38,2026-03-23 11:15,35,-1.03,0.25,-0.26
+2026-03-26 02:30,S1 mean reversion,ETH,short,M at prev-day high,2153.01,2188.61,2026-03-29 02:30,72,4.12,0.25,1.03
+2026-03-26 05:15,S1 mean reversion,BTC,short,M at prev-day high,70527.3,71768.92,2026-03-29 05:15,72,3.06,0.25,0.76
+2026-03-27 09:00,S2 breakout,SOL,short,break of Asia + prev-day + 24h + 3-day low,85.05,86.28,2026-03-30 01:00,64,1.9,1.0,1.9
+2026-03-27 11:00,S2 breakout,ETH,short,break of prev-day + prev-week + 24h + 3-day + 7-day low,1989.7,2021.41,2026-03-28 11:00,24,-0.28,0.33,-0.09
+2026-03-27 11:00,S2 breakout,BTC,short,break of prev-week + 24h + 3-day + 7-day low,66456.4,67305.24,2026-03-28 11:00,24,0.21,0.5,0.11
+2026-04-02 01:30,S1 mean reversion,BTC,short,M at prev-day high,67538.9,69166.05,2026-04-05 01:30,72,0.23,0.25,0.06
+2026-04-02 12:00,S2 breakout,SOL,short,break of prev-week low,78.27,79.63,2026-04-02 15:00,3,-1.08,1.0,-1.08
+2026-04-06 22:45,S1 mean reversion,SOL,short,M at prev-day high,80.73,82.49,2026-04-07 21:15,22,-1.05,0.25,-0.26
+2026-04-12 02:00,S2 breakout,SOL,short,break of prev-day + 24h low,82.24,83.43,2026-04-13 02:00,24,-0.13,1.0,-0.13
+2026-04-21 12:45,S1 mean reversion,SOL,short,M at prev-day high,85.26,86.5,2026-04-21 14:45,2,-1.07,0.25,-0.27
+2026-04-21 17:30,S1 mean reversion,SOL,short,M at prev-day high,84.98,86.9,2026-04-22 02:30,9,-1.04,0.25,-0.26
+2026-04-27 16:00,S2 breakout,SOL,short,break of 24h + 3-day + 7-day low,84.09,85.07,2026-04-29 10:00,42,-1.12,1.0,-1.12
+2026-04-29 16:00,S2 breakout,SOL,short,break of Asia + prev-week low,83.2,84.03,2026-04-30 16:00,24,-0.26,1.0,-0.26
+2026-05-04 02:00,S2 breakout,BTC,long,break of prev-day + prev-week + 24h + 3-day + 7-day high,79755.9,79145.21,2026-05-04 11:00,9,-1.18,1.0,-1.18
+2026-05-04 03:00,S2 breakout,ETH,long,break of prev-day + 24h + 3-day high,2373.81,2347.34,2026-05-04 11:00,8,-1.13,0.5,-0.56
+2026-05-05 14:00,S2 breakout,SOL,long,break of 24h high,85.58,84.83,2026-05-08 14:00,72,3.46,1.0,3.46
+2026-05-05 14:00,S2 breakout,BTC,long,break of Asia + 24h + 3-day + 7-day high,81278.3,80628.9,2026-05-07 05:00,39,-1.06,0.5,-0.53
+2026-05-05 16:45,S1 mean reversion,SOL,short,M at prev-day high,85.1,86.1,2026-05-05 19:30,3,-1.08,0.25,-0.27
+2026-05-06 10:00,S2 breakout,ETH,long,break of prev-day + prev-week + 24h + 3-day + 7-day high,2411.55,2385.69,2026-05-06 14:00,4,-1.13,0.33,-0.38
+2026-05-06 19:00,S2 breakout,ETH,short,break of prev-day low,2343.84,2370.99,2026-05-09 05:00,58,0.63,1.0,0.63
+2026-05-08 08:45,S1 mean reversion,BTC,long,W at prev-day low,79842.8,79114.43,2026-05-11 08:45,72,1.19,0.25,0.3
+2026-05-08 18:00,S2 breakout,SOL,long,break of prev-day + 24h + 3-day + 7-day high,91.61,90.44,2026-05-10 21:00,51,1.4,1.0,1.4
+2026-05-10 18:00,S2 breakout,ETH,long,break of 24h + 3-day high,2363.42,2348.54,2026-05-10 21:00,3,-1.22,0.5,-0.61
+2026-05-13 16:00,S2 breakout,ETH,short,break of prev-day + 24h + 3-day + 7-day low,2235.38,2261.13,2026-05-13 19:00,3,-1.12,0.33,-0.37
+2026-05-13 16:00,S2 breakout,SOL,short,break of 24h + 3-day low,90.37,91.85,2026-05-14 15:00,23,-1.09,0.5,-0.54
+2026-05-13 16:00,S2 breakout,BTC,short,break of 24h + 3-day + 7-day low,78794.7,79454.49,2026-05-13 18:00,2,-1.17,1.0,-1.17
+2026-05-14 15:00,S2 breakout,BTC,long,break of Asia + 24h high,80929.5,80221.05,2026-05-15 14:00,23,-1.16,1.0,-1.16
+2026-05-15 14:00,S2 breakout,ETH,short,break of Asia + prev-day + 24h + 3-day + 7-day low,2212.67,2238.14,2026-05-18 13:00,71,2.41,1.0,2.41
+2026-05-15 14:00,S2 breakout,BTC,short,break of Asia + prev-day + 24h low,78727.8,79503.79,2026-05-15 19:00,5,-1.14,0.5,-0.57
+2026-05-21 10:30,S1 mean reversion,SOL,short,M at prev-day high,85.93,87.21,2026-05-21 17:30,7,-1.07,0.25,-0.27
+2026-05-21 10:30,S1 mean reversion,ETH,short,M at prev-day high,2115.88,2148.11,2026-05-21 17:45,7,-1.07,0.25,-0.27
+2026-05-22 20:00,S2 breakout,ETH,short,break of 7-day low,2064.6,2087.66,2026-05-23 19:00,23,-0.31,0.5,-0.15
+2026-05-22 20:00,S2 breakout,BTC,short,break of 3-day + 7-day low,75827.1,76422.08,2026-05-23 19:00,23,-0.05,0.33,-0.02
+2026-05-22 20:00,S2 breakout,SOL,short,break of prev-day low,84.51,85.7,2026-05-23 19:00,23,-0.18,1.0,-0.18
+2026-05-27 18:00,S2 breakout,ETH,short,break of Asia + prev-day low,2051.35,2074.61,2026-05-29 16:00,46,0.89,1.0,0.89
+2026-05-27 22:00,S2 breakout,BTC,short,break of 24h + 3-day low,74439.9,75098.29,2026-05-30 14:00,64,0.82,0.5,0.41
+2026-05-28 04:00,S2 breakout,SOL,short,break of prev-day + prev-week + 24h + 3-day + 7-day low,80.66,81.82,2026-05-28 17:00,13,-1.1,0.33,-0.37
+2026-06-01 06:45,S1 mean reversion,SOL,short,M at prev-day high,81.11,83.11,2026-06-04 06:45,72,5.07,0.25,1.27
+2026-06-01 14:00,S2 breakout,SOL,short,break of prev-week + 24h + 3-day + 7-day low,79.79,80.83,2026-06-01 18:00,4,-1.11,1.0,-1.11
+2026-06-02 10:00,S2 breakout,SOL,short,break of Asia low,79.06,80.18,2026-06-05 10:00,72,11.15,1.0,11.15
+2026-06-02 15:00,S2 breakout,ETH,short,break of Asia + prev-day + prev-week + 24h + 3-day + 7-day low,1940.66,1965.99,2026-06-05 15:00,72,13.35,0.5,6.67
+2026-06-29 14:15,S1 mean reversion,ETH,short,M at prev-day high,1559.49,1597.83,2026-06-29 17:15,3,-1.04,0.25,-0.26
+2026-07-16 00:45,S1 mean reversion,SOL,short,M at prev-day high,76.7,78.07,2026-07-19 00:45,72,0.82,0.25,0.21
+2026-07-16 05:00,S2 breakout,SOL,short,break of prev-day low,76.76,77.6,2026-07-18 13:00,56,1.88,1.0,1.88
+2026-07-17 06:00,S2 breakout,BTC,short,break of 24h low,62807.3,63340.96,2026-07-17 15:00,9,-1.16,0.5,-0.58
+2026-07-22 06:15,S1 mean reversion,SOL,short,M at prev-day high,77.25,78.63,2026-07-22 15:30,9,-1.06,0.25,-0.26
+2026-07-23 07:15,S1 mean reversion,SOL,short,M at prev-day high,77.17,78.81,2026-07-26 07:15,72,1.28,0.25,0.32
+2026-07-27 15:00,S1 mean reversion,BTC,short,M at prev-day high,64663.4,65734.66,2026-07-30 15:00,72,-0.05,0.25,-0.01
+2026-07-27 23:00,S2 breakout,SOL,short,break of prev-day + 24h low,74.01,74.97,2026-07-30 19:00,68,-1.01,0.5,-0.51
+2026-07-27 23:00,S2 breakout,BTC,short,break of prev-day + 24h + 3-day low,63755.4,64297.39,2026-07-28 23:00,24,-0.16,1.0,-0.16
+2026-07-31 08:00,S2 breakout,BTC,short,break of Asia + 24h low,63909.1,64395.19,2026-08-02 03:00,43,1.46,1.0,1.46
+2026-08-06 09:45,S1 mean reversion,SOL,short,M at prev-day high,73.29,74.58,2026-08-08 04:00,42,-1.06,0.25,-0.26
+2026-08-11 16:00,S2 breakout,ETH,short,break of Asia + prev-day + 24h + 3-day low,1862.0,1876.97,2026-08-11 20:00,4,-1.17,1.0,-1.17
+2026-08-11 19:00,S2 breakout,BTC,short,break of 24h + 3-day + 7-day low,63352.5,63711.92,2026-08-11 21:00,2,-1.25,0.5,-0.62
+2026-08-13 17:00,S2 breakout,BTC,short,break of Asia + prev-day + 24h + 3-day + 7-day low,63139.0,63580.9,2026-08-13 23:00,6,-1.2,1.0,-1.2
+2026-08-16 22:00,S2 breakout,SOL,short,break of 3-day + 7-day low,74.3,74.72,2026-08-17 02:00,4,-1.25,1.0,-1.25
+2026-08-19 12:00,S2 breakout,SOL,long,break of prev-day high,77.5,76.95,2026-08-22 06:00,66,29.53,1.0,29.53
+2026-08-19 13:00,S2 breakout,ETH,long,break of prev-day + prev-week + 24h + 3-day + 7-day high,1936.33,1923.67,2026-08-22 06:00,65,35.29,0.5,17.64
+2026-08-19 15:00,S2 breakout,BTC,long,break of prev-day + prev-week + 24h + 3-day + 7-day high,65895.6,65495.73,2026-08-22 15:00,72,27.59,0.33,9.2
+2026-09-02 03:30,S1 mean reversion,BTC,long,W at prev-week low,77620.1,76342.26,2026-09-02 11:00,8,-1.06,0.25,-0.27
+2026-09-03 02:45,S1 mean reversion,ETH,long,W at prev-day + prev-week low,2404.07,2366.85,2026-09-06 02:45,72,2.55,0.25,0.64
+2026-09-03 15:00,S2 breakout,ETH,long,break of prev-day high,2488.32,2456.38,2026-09-04 13:00,22,-1.11,1.0,-1.11
+2026-09-08 09:45,S1 mean reversion,ETH,long,W at prev-day low,2492.8,2460.59,2026-09-08 13:45,4,-1.08,0.25,-0.27
+2026-09-09 04:45,S1 mean reversion,BTC,long,W at prev-day low,79159.5,78356.31,2026-09-09 15:15,10,-1.1,0.25,-0.27
+2026-09-09 04:45,S1 mean reversion,SOL,long,W at prev-day low,104.29,102.71,2026-09-09 15:15,10,-1.07,0.25,-0.27
+2026-09-11 05:15,S1 mean reversion,ETH,long,W at prev-day low,2460.35,2432.42,2026-09-14 05:15,72,1.84,0.25,0.46
+2026-09-11 13:00,S2 breakout,ETH,long,break of prev-day + 24h high,2509.74,2480.54,2026-09-12 00:00,11,-0.2,1.0,-0.2
+2026-09-18 04:00,S2 breakout,SOL,long,break of 24h + 3-day high,104.57,103.09,2026-09-20 02:00,46,3.6,1.0,3.6
+2026-09-18 14:00,S2 breakout,ETH,long,break of 24h + 3-day high,2553.89,2521.71,2026-09-20 03:00,37,1.05,0.5,0.53
+2026-09-24 16:30,S1 mean reversion,SOL,long,W at prev-day low,117.23,112.94,2026-09-25 04:30,12,-0.19,0.25,-0.05
+2026-09-30 12:45,S1 mean reversion,SOL,long,W at prev-day low,121.42,117.23,2026-09-30 20:00,7,-1.03,0.25,-0.26
+2026-09-30 13:00,S2 breakout,BTC,long,break of prev-day + 24h + 3-day high,85259.8,84514.04,2026-09-30 14:00,1,-1.16,1.0,-1.16
+2026-10-01 17:30,S1 mean reversion,SOL,long,W at prev-day low,118.64,116.59,2026-10-04 17:30,72,1.44,0.25,0.36
+2026-10-02 03:00,S2 breakout,SOL,long,break of prev-day + 24h high,120.04,118.48,2026-10-02 19:00,16,-1.11,1.0,-1.11
+2026-10-02 04:00,S2 breakout,BTC,long,break of prev-day + 24h high,85476.6,84833.21,2026-10-02 18:00,14,-1.19,0.5,-0.59
+2026-10-02 05:00,S2 breakout,ETH,long,break of prev-day + 24h high,2741.82,2714.45,2026-10-02 06:00,1,-1.14,0.33,-0.38
+2026-10-16 13:00,S1 mean reversion,SOL,short,M at prev-day high,105.6,107.41,2026-10-19 13:00,72,0.15,0.25,0.04
+2026-10-20 15:00,S2 breakout,BTC,long,break of Asia + prev-day + 24h + 3-day high,83242.6,82554.94,2026-10-20 16:00,1,-1.17,1.0,-1.17
+2026-10-20 15:00,S2 breakout,SOL,long,break of Asia + prev-day + 24h + 3-day high,107.72,106.29,2026-10-20 16:00,1,-1.11,0.5,-0.55
+2026-10-21 15:00,S2 breakout,BTC,long,break of prev-week high,84530.0,83874.0,2026-10-22 02:00,11,-1.18,1.0,-1.18
+2026-10-21 16:00,S2 breakout,SOL,long,break of prev-day + 24h + 3-day + 7-day high,108.44,107.06,2026-10-22 00:00,8,-1.11,0.5,-0.56
+2026-10-22 03:00,S2 breakout,SOL,short,break of prev-day + 24h low,105.47,106.84,2026-10-25 00:00,69,2.26,1.0,2.26
+2026-10-22 17:00,S2 breakout,BTC,short,break of 24h low,81244.4,81931.94,2026-10-23 03:00,10,-1.17,0.5,-0.58
+2026-10-24 16:00,S2 breakout,ETH,short,break of prev-week + 7-day low,2304.73,2331.69,2026-10-24 19:00,3,-1.12,0.5,-0.56
+2026-10-29 02:00,S2 breakout,BTC,short,break of prev-day + 24h low,79972.2,80633.94,2026-10-29 15:00,13,-1.17,1.0,-1.17
+2026-10-29 02:00,S2 breakout,SOL,short,break of prev-day + 24h low,99.8,101.14,2026-10-29 15:00,13,-1.1,0.5,-0.55
+2026-10-29 16:00,S2 breakout,BTC,long,break of Asia high,81744.8,81052.11,2026-10-29 18:00,2,-1.17,1.0,-1.17
+2026-11-03 09:45,S1 mean reversion,ETH,long,W at prev-day low,2267.05,2235.17,2026-11-04 03:15,18,-1.07,0.25,-0.27
+2026-11-08 22:00,S2 breakout,SOL,short,break of prev-day + 24h + 3-day + 7-day low,85.91,87.12,2026-11-09 00:00,2,-1.1,0.5,-0.55
+2026-11-08 22:00,S2 breakout,BTC,short,break of prev-day + 24h + 3-day + 7-day low,74097.4,74602.97,2026-11-08 23:00,1,-1.21,1.0,-1.21
+2026-11-19 21:30,S1 mean reversion,SOL,short,M at prev-day high,72.46,75.66,2026-11-22 21:30,72,0.64,0.25,0.16
+2026-11-26 15:15,S1 mean reversion,SOL,short,M at prev-day high,70.26,71.57,2026-11-26 21:30,6,-1.05,0.25,-0.26
+2026-11-26 15:15,S1 mean reversion,ETH,short,M at prev-day high,1678.69,1712.55,2026-11-27 02:15,11,-1.05,0.25,-0.26
+2026-11-27 17:45,S1 mean reversion,SOL,short,M at prev-day high,71.42,72.65,2026-11-29 18:30,49,-1.06,0.25,-0.26
+2026-12-02 14:15,S1 mean reversion,BTC,short,M at prev-day high,59334.1,60973.07,2026-12-03 02:15,12,-0.13,0.25,-0.03
+2026-12-03 00:00,S2 breakout,SOL,short,break of 24h low,70.5,71.52,2026-12-03 16:00,16,2.43,1.0,2.43
