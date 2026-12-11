@@ -37,7 +37,7 @@ The desk checks the market every 15 minutes and runs its models at every hourly 
 |---|---|---|
 | **1 · Ranges** | The range model marks the current trading range (0.6–5% wide, with at least an 80% chance of holding), with buy and sell zones. It alerts when a 15-minute candle closes outside the range. | Background for your own trading |
 | **2 · Strategy 1: mean reversion** | A W (double bottom) at the previous day's or previous week's low, or an M (double top) at the high. Its neckline must break, its score must be in the top 20% of its own ML model, and it must pass four filters. | Experimental: paper-trade first, then 0.25% risk |
-| **3 · Strategy 2: breakout** | A 1-hour close beyond the 24-hour, 3-day, 7-day, previous-day, previous-week or Asia-session high or low. Its score must be in the coin's top 15% of the breakout model, and it must pass two filters. | The main strategy: 1% risk |
+| **3 · Strategy 2: breakout** | A 1-hour close beyond the 24-hour, 3-day, 7-day, previous-day, previous-week or Asia-session high or low. Its score must be in the coin's top 20% of the breakout model, and it must pass two filters. | The main strategy: 1% risk |
 
 For each trade it gives you the entry, the stop, the checks and the exit time. It then follows the trade until it's closed and reports the result in R, the multiple of what you risked: +2R means you made twice your risk.
 
@@ -45,7 +45,7 @@ The dashboard chart also shows:
 - **Order flow:** taker delta and CVD. It's for your own reading; no model or rule uses it.
 - **A volume profile,** like TradingView's: either for the visible range (VPVR) or one per day. It marks the POC, the value area and naked POCs. Two filters use value areas: Strategy 1 uses the 7-day value area and Strategy 2 uses yesterday's (see [The trading rules](#the-trading-rules)).
 
-Both strategies use the "recommended" rule set and the two value-area filters (10 Dec 2026), with every filter on, and since 11 Dec 2026 **option C**: Strategy 2 also runs on BNB, XRP, DOGE, LINK and AVAX (Strategy 1 stays on BTC, ETH and SOL). In the Jul 2021–Nov 2026 backtest that gave about **5.8 trades a week** together, a **profit factor of 2.01** (gross profit ÷ gross loss) and an average month of +7.2%. With three coins it was 2.7 a week, 2.45 and +5.9%. (Option B, which switched the Fear & Greed and volatility filters off, ran for part of 11 Dec and was reverted.) See [Backtest results](#backtest-results).
+Both strategies use the "recommended" rule set and the two value-area filters (10 Dec 2026), with every filter on, and since 11 Dec 2026 **option C**: Strategy 2 also runs on BNB, XRP, DOGE, LINK and AVAX (Strategy 1 stays on BTC, ETH and SOL) and takes each coin's top 20% of model scores (top 15% before). In the Jul 2021–Nov 2026 backtest that gave about **7.0 trades a week** together, a **profit factor of 1.93** (gross profit ÷ gross loss) and an average month of +7.8% (worst month −15.2%). With three coins it was 2.7 a week, 2.45 and +5.9%. (Option B, which switched the Fear & Greed and volatility filters off, ran for part of 11 Dec and was reverted.) See [Backtest results](#backtest-results).
 
 ## What's in this repository
 
@@ -138,7 +138,7 @@ Everything the desk needs to run is included, the trained models too.
    ```text
    Telegram alerts: OFF (set TELEGRAM_TOKEN and TELEGRAM_CHAT_ID to turn on)
    Loading models...
-   Strategy 2 thresholds (top 15% of scores): BTC 0.295, ETH 0.301, SOL 0.284
+   Strategy 2 thresholds (top 20% of scores): BTC 0.283, ETH 0.287, SOL 0.276, BNB 0.286, XRP 0.283, DOG 0.288, LIN 0.278, AVA 0.280
    Dashboard: http://localhost:8765   (VS Code: Ctrl+Shift+P -> Simple Browser: Show)
    ```
 
@@ -246,7 +246,7 @@ Since 10 Dec 2026 both strategies use the "recommended" rule set, plus two value
 **Strategy 2 · Breakout** (the main strategy)
 
 - **Entry:** a 1-hour close beyond the 24-hour, 3-day, 7-day, previous-day, previous-week or Asia-session high or low.
-- **Model score:** in the coin's top 15% (thresholds: BTC 0.295, ETH 0.301, SOL 0.284).
+- **Model score:** in the coin's top 20% (thresholds: BTC 0.283, ETH 0.287, SOL 0.276, BNB 0.286, XRP 0.283, DOGE 0.288, LINK 0.278, AVAX 0.280; top 15% until 11 Dec 2026).
 - **Filters** (both must pass):
   - **Trend:** skip if the coin has moved 10% or more against the trade over the last 30 days.
   - **Volatility:** skip if hourly ATR, as a % of price, is 1.2 × or more its median over the previous 90 days.
@@ -276,19 +276,21 @@ Since 10 Dec 2026 both strategies use the "recommended" rule set, plus two value
 
 ## Backtest results
 
-**Current: option C** (since 11 Dec 2026), Jul 2021–Nov 2026 backtest (Strategy 1 at 0.25% risk, Strategy 2 at 1%, split between open same-direction trades):
+**Current: option C at top 20%** (since 11 Dec 2026), Jul 2021–Nov 2026 backtest (Strategy 1 at 0.25% risk, Strategy 2 at 1%, split between open same-direction trades):
 
-| | 3 coins (10 Dec 2026) | Option B (reverted) | **Option C (current)** |
+| | 3 coins, top 15% (10 Dec 2026) | 8 coins, top 15% (11 Dec) | **8 coins, top 20% (current)** |
 |---|---|---|---|
-| Trades a week | 2.7 (S1 1.1, S2 1.6) | 5.05 (S1 2.1, S2 3.1) | **5.8 (S1 1.1, S2 4.7)** |
-| Profit factor, combined / S1 / S2 | 2.45 / 2.21 / 2.59 | 1.85 / 1.55 / 1.96 | **2.01 / 2.21 / 1.97** |
-| Average month (2021–24 / 2025–26) | +5.9% (+5.1% / +7.5%) | +6.7% (+7.0% / +6.1%) | **+7.2% (+6.4% / +8.6%)** |
-| Median month | +3.6% | +4.7% | **+5.7%** |
-| Worst month / worst drawdown | −6.9% / −9.6% | −13.5% / −13.5% | **−14.2% / −14.2%** |
-| Months in profit | 74% | 78% | **74%** |
-| 2026 to 6 Dec | 113 trades, +83.5% | 251 trades, +69.5% | **275 trades, +111.5%** |
+| Trades a week | 2.7 (S1 1.1, S2 1.6) | 5.8 (S1 1.1, S2 4.7) | **7.0 (S1 1.1, S2 5.9)** |
+| Profit factor, combined / S1 / S2 | 2.45 / 2.21 / 2.59 | 2.01 / 2.21 / 1.97 | **1.93 / 2.21 / 1.89** |
+| Average month (2021–24 / 2025–26) | +5.9% (+5.1% / +7.5%) | +7.2% (+6.4% / +8.6%) | **+7.8% (+6.5% / +10.2%)** |
+| Median month | +3.6% | +5.7% | **+5.6%** |
+| Worst month / worst drawdown | −6.9% / −9.6% | −14.2% / −14.2% | **−15.2% / −15.6%** |
+| Months in profit | 74% | 74% | **68%** |
+| 2026 to 6 Dec | 113 trades, +83.5% | 275 trades, +111.5% | **321 trades, +164.2%** |
 
-Strategy 2 profit factor by coin (all filters on): ETH 3.53, SOL 2.49, BTC 1.96, DOGE 1.91, LINK 1.88, AVAX 1.83, BNB 1.50, XRP 1.41. The breakout model was trained on BTC/ETH/SOL only, so the new coins were scored out of sample; their thresholds are the same top-15% rule (BNB 0.2943, XRP 0.2940, DOGE 0.2987, LINK 0.2860, AVAX 0.2942). Strategy 1 is not run on the new coins (profit factor 1.0–1.45 there). XRP was weak in 2021–24 (PF 0.90) and BNB in 2021–24 (1.25). Worst month is about twice as deep as with three coins. The filters were tuned on the same data, so expect less live. The tables below are the 3-coin history.
+Option B (Fear & Greed and volatility filters off, 3 coins; reverted): 5.05 a week, profit factor 1.85, +6.7% a month, worst month −13.5%.
+
+Strategy 2 profit factor by coin at top 20% (all filters on): ETH 3.09, SOL 2.46, BTC 1.93, DOGE 1.68, XRP 1.65, LINK 1.64, BNB 1.59, AVAX 1.56 (at top 15%: ETH 3.53, SOL 2.49, BTC 1.96, DOGE 1.91, LINK 1.88, AVAX 1.83, BNB 1.50, XRP 1.41). The breakout model was trained on BTC/ETH/SOL only, so the new coins were scored out of sample; their thresholds use the same rule (top 20%: BNB 0.286, XRP 0.283, DOGE 0.288, LINK 0.278, AVAX 0.280). Strategy 1 is not run on the new coins (profit factor 1.0–1.45 there). XRP was weak in 2021–24 (PF 0.90) and BNB in 2021–24 (1.25). Worst month is about twice as deep as with three coins, and fewer months are in profit (68%); the extra trades from top 20% are weaker than the top-15% ones. The filters were tuned on the same data, so expect less live. The tables below are the 3-coin history.
 
 **Both strategies together, 3 coins (10 Dec 2026)**, same backtest:
 
