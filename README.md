@@ -45,7 +45,7 @@ The dashboard chart also shows:
 - **Order flow:** taker delta and CVD. It's for your own reading; no model or rule uses it.
 - **A volume profile,** like TradingView's: either for the visible range (VPVR) or one per day. It marks the POC, the value area and naked POCs. Two filters use value areas: Strategy 1 uses the 7-day value area and Strategy 2 uses yesterday's (see [The trading rules](#the-trading-rules)).
 
-Both strategies use the "recommended" rule set and the two value-area filters (10 Dec 2026), and since 11 Dec 2026 **option B**: the Fear & Greed filter (both strategies) and Strategy 2's volatility filter are off, for more trades. In the Jul 2021–Nov 2026 backtest that gave about **5.0 trades a week** together, a **profit factor of 1.85** (gross profit ÷ gross loss) and an average month of +6.7%. Before option B it was 2.7 a week, 2.44 and +5.9%. See [Backtest results](#backtest-results).
+Both strategies use the "recommended" rule set and the two value-area filters (10 Dec 2026), with every filter on, and since 11 Dec 2026 **option C**: Strategy 2 also runs on BNB, XRP, DOGE, LINK and AVAX (Strategy 1 stays on BTC, ETH and SOL). In the Jul 2021–Nov 2026 backtest that gave about **5.8 trades a week** together, a **profit factor of 2.01** (gross profit ÷ gross loss) and an average month of +7.2%. With three coins it was 2.7 a week, 2.45 and +5.9%. (Option B, which switched the Fear & Greed and volatility filters off, ran for part of 11 Dec and was reverted.) See [Backtest results](#backtest-results).
 
 ## What's in this repository
 
@@ -156,7 +156,7 @@ Everything the desk needs to run is included, the trained models too.
 
 | Command | What it does |
 |---|---|
-| `python desk.py` | Watches all three coins |
+| `python desk.py` | Watches all eight coins (Strategy 2 on all; ranges and Strategy 1 on BTC, ETH, SOL) |
 | `python desk.py --coins BTCUSDT ETHUSDT` | Watches only the coins you list |
 | `python desk.py --zone-alerts` | Also alerts when price enters a range's buy or sell zone |
 | `python desk.py --port 8800` | Serves the dashboard on another port (then open `http://localhost:8800`) |
@@ -241,7 +241,7 @@ Two more points:
 
 ## The trading rules
 
-Since 10 Dec 2026 both strategies use the "recommended" rule set, plus two value-area filters added the same day. Since 11 Dec 2026 ("option B") the Fear & Greed filter and Strategy 2's volatility filter only inform, they no longer block. The ML models didn't change; the rules decide which of their signals to take and when to get out.
+Since 10 Dec 2026 both strategies use the "recommended" rule set, plus two value-area filters added the same day. Since 11 Dec 2026 ("option C") Strategy 2 also runs on BNB, XRP, DOGE, LINK and AVAX; every filter below blocks. The ML models didn't change; the rules decide which of their signals to take and when to get out.
 
 **Strategy 2 · Breakout** (the main strategy)
 
@@ -249,8 +249,8 @@ Since 10 Dec 2026 both strategies use the "recommended" rule set, plus two value
 - **Model score:** in the coin's top 15% (thresholds: BTC 0.295, ETH 0.301, SOL 0.284).
 - **Filters** (both must pass):
   - **Trend:** skip if the coin has moved 10% or more against the trade over the last 30 days.
-  - **Volatility:** shown for information only since 11 Dec 2026 (option B). Before that: skip if hourly ATR, as a % of price, is 1.2 × or more its median over the previous 90 days.
-  - **Fear & Greed:** shown for information only since 11 Dec 2026 (option B). Before that: no longs below 35, no shorts above 65.
+  - **Volatility:** skip if hourly ATR, as a % of price, is 1.2 × or more its median over the previous 90 days.
+  - **Fear & Greed:** no longs below 35, no shorts above 65 (yesterday's print).
   - **Value area:** a long needs the hourly close above yesterday's value-area high, a short a close below its low. "Yesterday" is the previous UTC day, from a 24-row volume profile of 1-minute bars. If the desk can't get the bars, this filter is off and the alert says so.
 - **Stop:** 1.5 × ATR, then a trailing stop 5 × ATR behind the best price, updated hourly.
 - **24h check:** at the 24th hourly close, close the trade unless it's at least +0.5R.
@@ -264,7 +264,7 @@ Since 10 Dec 2026 both strategies use the "recommended" rule set, plus two value
 - **Filters** (all three must pass):
   - **Depth:** the pattern must be more than 2.5 ATR deep.
   - **Crowding:** skip if Binance's top-trader accounts already lean the same way as the trade, at z 0.5 or more against their 30-day norm. If that data is missing, the trade passes.
-  - **Fear & Greed:** shown for information only since 11 Dec 2026 (option B). Before that: no longs below 35, no shorts above 65.
+  - **Fear & Greed:** no longs below 35, no shorts above 65 (yesterday's print).
   - **Value area:** skip a long whose entry is above the value-area high of the 7 full UTC days before the setup's day, and a short whose entry is below that value area's low. If that data is missing, the trade passes.
 - **Stop:** fixed, just beyond the two lows (or highs). No target.
 - **12h check:** close the trade if price is still on the losing side of the entry.
@@ -272,25 +272,25 @@ Since 10 Dec 2026 both strategies use the "recommended" rule set, plus two value
 - **Risk:** 0.25% a trade.
 
 > [!NOTE]
-> On 10 Dec 2026, after a 30–35% fall in a month, almost everything was blocked: Fear & Greed was 5 (all longs), volatility was 1.6–2.5 × normal (all breakouts). Option B (11 Dec 2026) removed those two blocks to get about 5 trades a week; the trend filter still blocks Strategy 2 longs after a fall like that.
+> On 10 Dec 2026, after a 30–35% fall in a month, almost everything was blocked: Fear & Greed was 5 (all longs), volatility was 1.6–2.5 × normal (all breakouts). Option C adds trades by adding coins, not by loosening filters, so in a market like that it is still mostly blocked.
 
 ## Backtest results
 
-**Current: option B** (since 11 Dec 2026), Jul 2021–Nov 2026 backtest (Strategy 1 at 0.25% risk, Strategy 2 at 1%):
+**Current: option C** (since 11 Dec 2026), Jul 2021–Nov 2026 backtest (Strategy 1 at 0.25% risk, Strategy 2 at 1%, split between open same-direction trades):
 
-| | Before option B | **Option B (current)** |
-|---|---|---|
-| Trades a week | 2.7 (S1 1.1, S2 1.6) | **5.05 (S1 2.1, S2 3.1)** |
-| Profit factor, combined / S1 / S2 | 2.45 / 2.21 / 2.59 | **1.85 / 1.55 / 1.96** |
-| Average month (2021–24 / 2025–26) | +5.9% (+5.1% / +7.5%) | **+6.7% (+7.0% / +6.1%)** |
-| Median month | +3.6% | **+4.7%** |
-| Worst month / worst drawdown | −6.9% / −9.6% | **−13.5% / −13.5%** |
-| Months in profit | 74% | **78%** |
-| 2026 to 6 Dec | 113 trades, +83.5% | 251 trades, +69.5% |
+| | 3 coins (10 Dec 2026) | Option B (reverted) | **Option C (current)** |
+|---|---|---|---|
+| Trades a week | 2.7 (S1 1.1, S2 1.6) | 5.05 (S1 2.1, S2 3.1) | **5.8 (S1 1.1, S2 4.7)** |
+| Profit factor, combined / S1 / S2 | 2.45 / 2.21 / 2.59 | 1.85 / 1.55 / 1.96 | **2.01 / 2.21 / 1.97** |
+| Average month (2021–24 / 2025–26) | +5.9% (+5.1% / +7.5%) | +6.7% (+7.0% / +6.1%) | **+7.2% (+6.4% / +8.6%)** |
+| Median month | +3.6% | +4.7% | **+5.7%** |
+| Worst month / worst drawdown | −6.9% / −9.6% | −13.5% / −13.5% | **−14.2% / −14.2%** |
+| Months in profit | 74% | 78% | **74%** |
+| 2026 to 6 Dec | 113 trades, +83.5% | 251 trades, +69.5% | **275 trades, +111.5%** |
 
-Each trade is weaker and bad months are about twice as deep; more trades make up for it in the average month. Option B was picked from about 10,000 filter combinations on the same data, so expect less live. The tables below are the history before option B.
+Strategy 2 profit factor by coin (all filters on): ETH 3.53, SOL 2.49, BTC 1.96, DOGE 1.91, LINK 1.88, AVAX 1.83, BNB 1.50, XRP 1.41. The breakout model was trained on BTC/ETH/SOL only, so the new coins were scored out of sample; their thresholds are the same top-15% rule (BNB 0.2943, XRP 0.2940, DOGE 0.2987, LINK 0.2860, AVAX 0.2942). Strategy 1 is not run on the new coins (profit factor 1.0–1.45 there). XRP was weak in 2021–24 (PF 0.90) and BNB in 2021–24 (1.25). Worst month is about twice as deep as with three coins. The filters were tuned on the same data, so expect less live. The tables below are the 3-coin history.
 
-**Both strategies together before option B**, same backtest:
+**Both strategies together, 3 coins (10 Dec 2026)**, same backtest:
 
 | | Old rules | Recommended rules | Recommended + value-area filters (10 Dec 2026) |
 |---|---|---|---|
@@ -303,7 +303,7 @@ Each trade is weaker and bad months are about twice as deep; more trades make up
 
 The value-area filters raise the profit factor and shrink the losing months, but they don't add profit: they remove trades that did worse.
 
-**Each strategy with the rules of 10 Dec 2026** (without the value-area filters in brackets; option B: S1 648 trades, PF 1.54; S2 872 trades, PF 1.96):
+**Each strategy with the rules of 10 Dec 2026** (without the value-area filters in brackets; option C adds S2 on 5 coins: 1,339 S2 trades in all, PF 1.97):
 
 | | Strategy 1 · Mean reversion | Strategy 2 · Breakout |
 |---|---|---|

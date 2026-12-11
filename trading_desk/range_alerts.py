@@ -37,7 +37,7 @@ SYD = "Australia/Sydney"
 MIN_W, MAX_W, STRONG = 0.006, 0.05, 0.80
 ZONE, BUFFER, VALID_H = 0.15, 0.15, 12
 NAMES = {24: "6h", 48: "12h", 96: "24h", 192: "48h"}
-DEC = {"BTCUSDT": 0, "ETHUSDT": 2, "SOLUSDT": 2}
+DEC = {"BTCUSDT": 0, "ETHUSDT": 2, "SOLUSDT": 2, "BNBUSDT": 2, "XRPUSDT": 4, "DOGEUSDT": 5, "LINKUSDT": 3, "AVAXUSDT": 3}
 BREAK_ODDS = {"BTCUSDT": "Past breaks of strong BTC ranges: about 55% went back inside within 12h, about 20% ran another full range width.",
               "ETHUSDT": "Past breaks of strong ETH ranges: about 43% went back inside within 12h, about 23% ran another full range width.",
               "SOLUSDT": "Strong SOL ranges rarely form, so there are too few past breaks to give odds."}
@@ -121,7 +121,7 @@ def best_range(B):
 
 
 # ---------------- messages ----------------
-def f(x, sym): return f"{x:,.{DEC[sym]}f}"
+def f(x, sym): return f"{x:,.{DEC.get(sym, 4)}f}"
 
 
 def msg_defined(sym, r, asof):

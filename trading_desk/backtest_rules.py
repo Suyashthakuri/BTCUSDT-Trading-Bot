@@ -8,7 +8,7 @@ Rules simulated (same as mr_lib.manage + mr_lib.blocks as used in desk.py):
   depth     skip if the W/M is MIN_DEPTH_ATR (2.5) ATR deep or less
   crowding  skip if Binance top-trader accounts lean with the trade: z-score of the log top-trader account long/short ratio
             vs its own 30 days (5m data, usable 5 minutes after its stamp) x side >= POS_MAX_Z (0.5). Missing data passes.
-  gate      only if mr_lib.FNG_GATE is on (off since 11 Dec 2026, option B): skip longs if yesterday's Fear & Greed < 35, shorts if > 65
+  gate      when mr_lib.FNG_GATE is on (it is; option B had it off for part of 11 Dec 2026): skip longs if yesterday's Fear & Greed < 35, shorts if > 65
   value     skip longs whose entry is above the value-area high, shorts whose entry is below the value-area low, of the
             7 full UTC days before the setup's day (vp_lib.week_va: the same code desk.py runs live). Missing data passes.
             History: 1-minute bars for BTC; the ETH/SOL history files hold 5-minute bars (live uses 1-minute bars).

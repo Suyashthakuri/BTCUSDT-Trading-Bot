@@ -1,29 +1,33 @@
 """
-TRADING DESK - live ranges + breakout signals for BTCUSDT, ETHUSDT, SOLUSDT, with a dashboard you open inside VS Code.
+TRADING DESK - live signals for BTC, ETH, SOL (all three parts below) and BNB, XRP, DOGE, LINK, AVAX (Strategy 2 only), USDT-M
+perpetuals, with a dashboard you open inside VS Code.
 
 What it does (runs every 15 minutes, models run at each hour close). Three things:
-  1 RANGES   the range model defines the active range (narrowest 0.6-5% wide with >= 80% hold probability) and alerts
+  1 RANGES   (BTC, ETH, SOL) the range model defines the active range (narrowest 0.6-5% wide with >= 80% hold probability) and alerts
              when a 15m candle closes beyond it (breakout of the range).
-  2 STRATEGY 1 - MEAN REVERSION (mr_lib.py, mr_model.txt): at each 15m close, a W at the previous-day / previous-week low
+  2 STRATEGY 1 - MEAN REVERSION (BTC, ETH, SOL; mr_lib.py, mr_model.txt): at each 15m close, a W at the previous-day / previous-week low
              (or an M at the high) whose neckline just broke, scored by its own ML model (top 20%). Skipped when the pattern
-             is 2.5 ATR deep or less, when top-trader accounts already lean the same way (z >= 0.5 vs 30 days), for longs
-             for longs above the 7-day value area high (shorts below its low). (Fear & Greed is shown, no longer a filter.) Fixed stop beyond the lows, no target, out at 12h if still below entry, else exit after 72h.
+             is 2.5 ATR deep or less, when top-trader accounts already lean the same way (z >= 0.5 vs 30 days), when yesterday's
+             Fear & Greed is below 35 (longs) / above 65 (shorts), and for longs above the 7-day value area high (shorts below its
+             low). Fixed stop beyond the lows, no target, out at 12h if still below entry, else exit after 72h.
              Paper-trade first, 0.25% risk.
-  3 STRATEGY 2 - BREAKOUTS   the ML breakout strategy: at each 1h close it checks for a fresh break of the 24h / 3-day / 7-day,
+  3 STRATEGY 2 - BREAKOUTS (all 8 coins)   the ML breakout strategy: at each 1h close it checks for a fresh break of the 24h / 3-day / 7-day,
              previous-day, previous-week or Asia high/low and scores it. When the score is in the coin's top 15% and the
-             filters pass (30-day move not 10%+ against the trade, price already outside yesterday's value area in the breakout
-             direction; volatility and Fear & Greed are shown but no longer block) it tells you to TAKE THE TRADE:
+             filters pass (30-day move not 10%+ against the trade, volatility under 1.2x its 90-day norm, Fear & Greed not below
+             35 for longs / above 65 for shorts, price already outside yesterday's value area in the breakout direction) it tells
+             you to TAKE THE TRADE:
              side, entry, stop (1.5 x ATR), trailing stop (5 x ATR, updated hourly), a 24h check (out unless +0.5R) and max
              hold 72h. It then follows the trade and tells you when it's closed and the result in R.
-  Rules: the 10 Dec 2026 "recommended" set + the two value-area rules, then "option B" (11 Dec 2026): the Fear & Greed gate (both
-  strategies) and Strategy 2's volatility filter switched off for more trades. Backtest Jul 2021 - Nov 2026: about 5.0 trades a week,
-  profit factor 1.85 combined, average month +6.7%, worst month -13.5% (before option B: 2.7 a week, profit factor 2.45, +5.9%, -6.9%).
+  Rules: the 10 Dec 2026 "recommended" set + the two value-area rules, all filters on, and "option C" (11 Dec 2026): Strategy 2
+  also runs on BNB, XRP, DOGE, LINK and AVAX (scored by the same model, which was trained on BTC/ETH/SOL only). Backtest Jul 2021 -
+  Nov 2026: about 5.8 trades a week, profit factor 2.01 combined, average month +7.2%, worst month -14.2% (3 coins only: 2.7 a week,
+  profit factor 2.45, +5.9%, -6.9%). Option B (Fear & Greed / volatility filters off, 11 Dec) was tried and reverted the same day.
   DASHBOARD  http://localhost:8765  - open it in VS Code: Ctrl+Shift+P -> "Simple Browser: Show" -> paste the address.
              The chart can also show a volume profile (visible range or daily) from Binance 1-minute futures volume.
              The two value-area rules use the same method (vp_lib.py) on the same bars.
 
-Run:   python desk.py                       (all three coins)
-       python desk.py --coins BTCUSDT ETHUSDT
+Run:   python desk.py                       (all eight coins)
+       python desk.py --coins BTCUSDT ETHUSDT   (only some)
 Telegram (optional): set TELEGRAM_TOKEN and TELEGRAM_CHAT_ID environment variables.
 Output folder: <your user folder>/trading_desk  (alerts.log, signals.csv, charts, state)
 """
@@ -114,20 +118,26 @@ def bo_inputs(sym):
 # ---------------- Strategy 2 rules (the "recommended" set, switched on 10 Dec 2026; breakout_model.joblib itself is unchanged) ----------------
 # Signal threshold = top 15% of each coin's out-of-sample model scores (85th percentile of the walk-forward scores of 7 Jun - 6 Dec 2026).
 # The model file's own thresholds (bundle["thr"], the top ~7%) are kept as the fallback if the model is ever retrained.
-BO_THR = {"BTCUSDT": 0.2953, "ETHUSDT": 0.3006, "SOLUSDT": 0.2837}
+# BNB, XRP, DOGE, LINK, AVAX (option C, 11 Dec 2026): same method, from the walk-forward scores of the downloaded 5m history.
+BO_THR = {"BTCUSDT": 0.2953, "ETHUSDT": 0.3006, "SOLUSDT": 0.2837,
+          "BNBUSDT": 0.2943, "XRPUSDT": 0.2940, "DOGEUSDT": 0.2987, "LINKUSDT": 0.2860, "AVAXUSDT": 0.2942}
+S1_COINS = ("BTCUSDT", "ETHUSDT", "SOLUSDT")   # Strategy 1 and the range model: only these (backtest PF on the new coins was 1.0-1.45)
+ALL_COINS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT", "DOGEUSDT", "LINKUSDT", "AVAXUSDT"]
 BO_THR_FOR = "2026-12-06 16:00:00+00:00"     # the breakout model these thresholds belong to (bundle["trained_until"])
 BO_TREND_MIN = -0.10                         # skip if the coin moved 10% or more AGAINST the trade over the last 30 days (720 1h closes)
 BO_VOL_MAX = 1.2                             # skip if hourly ATR/price is 1.2x or more its median of the previous 90 days (2,160 1h bars)
 BO_FNG_MIN_LONG, BO_FNG_MAX_SHORT = 35, 65   # yesterday's Fear & Greed print: no longs below 35, no shorts above 65
-BO_VOL_GATE = BO_FNG_GATE = False            # option B (11 Dec 2026): both filters above shown for information only; True = block again
+BO_VOL_GATE = BO_FNG_GATE = True             # both filters above block trades (option B had them off for part of 11 Dec 2026)
 BO_CHECK_H, BO_CHECK_R = 24, 0.5             # at the 24th hourly close after entry, exit if the trade is below +0.5R (before fees)
 BO_MAX_H = 72
 # Value-area rule (added 10 Dec 2026): take a breakout only if the signal close is already outside YESTERDAY's value area (UTC day,
 # 24 rows, 70%; vp_lib.day_va) in the breakout direction: a long above its VAH, a short below its VAL. No value area -> rule off.
 # Backtest without it: 509 trades, PF 2.39 (2021-24 2.16, 2025-26 2.71), +442R. Breakouts it skips had PF about 1.8.
-# Option B (no volatility / Fear & Greed filters). Before it: 451 trades, 1.6 a week, PF 2.59 (2.25 / 3.12), +443R, worst drawdown -15R.
-BO_STATS = {"period": "Jul 2021 - Nov 2026", "trades": 872, "per_week": 3.1, "profit_factor": 1.96, "pf_2021_24": 1.99, "pf_2025_26": 1.93,
-            "win_rate": 0.35, "avg_win_R": 3.54, "avg_loss_R": -0.97, "total_R": 530, "max_drawdown_R": -22}
+# Option C: all 8 coins, all filters on. BTC/ETH/SOL alone: 451 trades, 1.6 a week, PF 2.59 (2.25 / 3.12), +443R, worst drawdown -15R.
+# Per coin PF: BTC 1.96, ETH 3.53, SOL 2.49, AVAX 1.83, DOGE 1.91, LINK 1.88, BNB 1.50, XRP 1.41. The drawdown is in R at full 1% risk
+# on every trade; with the split sizing the account's worst drawdown was -14.2% (both strategies together).
+BO_STATS = {"period": "Jul 2021 - Nov 2026", "trades": 1339, "per_week": 4.7, "profit_factor": 1.97, "pf_2021_24": 1.78, "pf_2025_26": 2.26,
+            "win_rate": 0.33, "avg_win_R": 3.88, "avg_loss_R": -0.98, "total_R": 853, "max_drawdown_R": -42}
 
 
 def bo_thresholds(bundle):
@@ -135,7 +145,8 @@ def bo_thresholds(bundle):
     if str(bundle.get("trained_until")) == BO_THR_FOR: return dict(BO_THR)
     print(f"WARNING: breakout_model.joblib was trained to {bundle.get('trained_until')}, but the top-15% thresholds in desk.py (BO_THR) belong to "
           f"the model trained to {BO_THR_FOR}. Using the model file's own thresholds until BO_THR is recomputed.")
-    return dict(bundle["thr"])
+    thr = dict(bundle["thr"]); hi = max(thr.values())
+    return {**{k: hi for k in BO_THR}, **thr}      # a coin the model file has no threshold for gets the strictest one
 
 
 def bo_filters(fut):
@@ -279,8 +290,9 @@ def bo_step(sym, bundle, st, al, out, rng_state, inputs=None, thr_map=None):
             age = (pd.Timestamp.now(tz="UTC") - t_in).total_seconds() / 60
             if age > 10: warn += f"\nNote: this signal is from the {t_in.tz_convert(SYD):%H:%M} Sydney close, {age:.0f} min ago. Check price hasn't run away from the entry."
             y = flt.get("y_va")
-            passed = (f"30-day move {flt['ret30d']:+.1%}, volatility {flt['vol_ratio']:.2f}x its 90-day norm (information only), "
-                      + (f"Fear & Greed (yesterday, information only) {fng['value']} ({fng['class']})" if fng else "Fear & Greed unavailable")
+            passed = (f"30-day move {flt['ret30d']:+.1%}, volatility {flt['vol_ratio']:.2f}x its 90-day norm"
+                      + ("" if BO_VOL_GATE else " (information only)") + ", "
+                      + (f"Fear & Greed (yesterday{'' if BO_FNG_GATE else ', information only'}) {fng['value']} ({fng['class']})" if fng else "Fear & Greed unavailable")
                       + (f", price {'above' if side > 0 else 'below'} yesterday's value area ({f(y[0], sym)}-{f(y[2], sym)})" if y
                          else ", yesterday's value area unavailable (value-area rule off)"))
             txt = (f"{sym} STRATEGY 2 · TAKE BREAKOUT {'LONG' if side > 0 else 'SHORT'} now (ML score {e.score:.2f}, threshold {thr:.2f})\n"
@@ -550,7 +562,7 @@ class Feed(RA.Alerter):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--coins", nargs="+", default=["BTCUSDT", "ETHUSDT", "SOLUSDT"])
+    ap.add_argument("--coins", nargs="+", default=ALL_COINS)
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--zone-alerts", action="store_true")
     ap.add_argument("--tg-token", default=os.getenv("TELEGRAM_TOKEN")); ap.add_argument("--tg-chat", default=os.getenv("TELEGRAM_CHAT_ID"))
@@ -568,7 +580,7 @@ def main():
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     (out / "index.html").write_text((HERE / "dashboard.html").read_text(encoding="utf-8"), encoding="utf-8")
     print("Loading models...")
-    rmodels = {s: {"booster": lgb.Booster(model_file=str(HERE / f"range_model_{s[:3].lower()}.txt")), **json.load(open(HERE / f"range_model_{s[:3].lower()}.json"))} for s in a.coins}
+    rmodels = {s: {"booster": lgb.Booster(model_file=str(HERE / f"range_model_{s[:3].lower()}.txt")), **json.load(open(HERE / f"range_model_{s[:3].lower()}.json"))} for s in a.coins if s in S1_COINS}
     bundle = joblib.load(HERE / "breakout_model.joblib")                 # read only: the model file is never changed
     bo_thr = bo_thresholds(bundle); top15 = bo_thr == BO_THR
     print("Strategy 2 thresholds (" + ("top 15% of scores" if top15 else "model file's own, top ~7%") + "): "
@@ -576,7 +588,7 @@ def main():
     bo_info = {"thr": bo_thr, "top15": top15, "stats": BO_STATS, "trend_min": BO_TREND_MIN, "vol_max": BO_VOL_MAX,
                "vol_gate": BO_VOL_GATE, "fng_gate": BO_FNG_GATE,
                "fng_min_long": BO_FNG_MIN_LONG, "fng_max_short": BO_FNG_MAX_SHORT, "check_h": BO_CHECK_H, "check_r": BO_CHECK_R, "max_h": BO_MAX_H,
-               "va_rule": True}
+               "va_rule": True, "s1_coins": list(S1_COINS)}
     mr = None
     try:
         mj = json.load(open(HERE / "mr_model.json"))
@@ -599,9 +611,10 @@ def main():
             try:
                 df = RA.fetch_recent(sym, 300); recent15[sym] = df
                 rs = st["ranges"]
-                if first and not (rs.get(sym) or {}).get("active"): rs.setdefault(sym, {})["scored_at"] = None
-                RA.step(sym, rmodels[sym], rs, al, out, a.zone_alerts, recent=df)
-                if first and rs[sym].get("scored_at") is None:          # started mid-hour: score the last completed hour now
+                if sym in rmodels:                                          # the range model exists for BTC / ETH / SOL only
+                    if first and not (rs.get(sym) or {}).get("active"): rs.setdefault(sym, {})["scored_at"] = None
+                    RA.step(sym, rmodels[sym], rs, al, out, a.zone_alerts, recent=df)
+                if sym in rmodels and first and rs[sym].get("scored_at") is None:          # started mid-hour: score the last completed hour now
                     h = df[(df.index + pd.Timedelta(minutes=15)).minute == 0]
                     RA.step(sym, rmodels[sym], rs, al, out, a.zone_alerts, recent=h)
                 hour_closed = (df.index[-1] + pd.Timedelta(minutes=15)).minute == 0
@@ -609,7 +622,7 @@ def main():
                     bo_step(sym, bundle, st["breakouts"], al, out, rs, thr_map=bo_thr)
             except Exception as e:
                 print(f"{sym}: error {e}")
-            if mr:
+            if mr and sym in S1_COINS:
                 try:
                     mr_step(sym, mr, st["meanrev"], al, out, st["breakouts"]); st["meanrev"][sym].pop("error", None)
                 except Exception as e:
