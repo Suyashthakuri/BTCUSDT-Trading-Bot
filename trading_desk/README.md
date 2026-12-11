@@ -52,7 +52,7 @@ Keep the token out of files, chats and screenshots; anyone who has it can send m
 | **BREAKOUT of the range** | Treat it as a possible false break. If price closes back inside, it failed. |
 | Caution: breaks a strong range | A breakout signal fired out of a range the model rated strong. These mostly failed in testing. Skip or take half size. |
 
-**Sizing:** use 1% risk per trade. If another trade in the same direction is already open on a different coin, the alert tells you to split the risk, matching the backtest.
+**Sizing (since 11 Dec 2026):** every TAKE alert gives the coin quantity, rounded down to Binance's order step, so that hitting the stop loses about **$1,000** before fees (1R = $1,000) on a full-size Strategy 2 trade. Every +1R is then about +$1,000. Strategy 1 trades get a quarter of that (about $250 per 1R), and a Strategy 2 trade opened while other trades in the same direction are open gets a split share, as in the backtest. MOVE STOP and CLOSED alerts also give the dollar amount. To change the amount, start the desk with `--usd-per-r 500` (for example). Leverage only sets the margin you post: the loss at the stop is set by the quantity and the stop. The desk never places orders.
 
 ## Volume profile (on the chart)
 The chart can draw a volume profile, like TradingView's. Use the buttons above the chart:

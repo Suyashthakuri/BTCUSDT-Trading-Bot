@@ -29,6 +29,8 @@ What it does (runs every 15 minutes, models run at each hour close). Three thing
 
 Run:   python desk.py                       (all eight coins)
        python desk.py --coins BTCUSDT ETHUSDT   (only some)
+Sizing: every trade alert gives the coin quantity for $1,000 per 1R (full-size Strategy 2; Strategy 1 a quarter of that).
+       python desk.py --usd-per-r 500       (change the dollar amount)
 Telegram (optional): set TELEGRAM_TOKEN and TELEGRAM_CHAT_ID environment variables.
 Output folder: <your user folder>/trading_desk  (alerts.log, signals.csv, charts, state)
 """
@@ -52,6 +54,51 @@ SPOT = "https://api.binance.com"
 SYD = "Australia/Sydney"
 STRONG_RANGE_WARNING = ("Caution: this breaks a range the range model rated strong. In 2022-26 such breakouts mostly failed "
                         "(11 trades, profit factor 0.4). Consider skipping or half size.")
+# ---------------- position sizing in dollars (alerts only; the desk never places orders) ----------------
+USD_PER_R = 1000.0        # a full-size Strategy 2 trade: about $1,000 lost if the stop is hit, about $1,000 made per +1R. --usd-per-r changes it
+S1_SIZE = 0.25            # Strategy 1 at a quarter of that (it was tested at 0.25% risk vs 1% for Strategy 2)
+FEE_RT = 0.001            # Binance taker fee 0.05% in + 0.05% out, as a share of the position value (estimate shown in the alert)
+LOT = {}                  # symbol -> (step, min qty) from Binance exchangeInfo (MARKET_LOT_SIZE), loaded at start
+
+
+def load_lots(coins):
+    try:
+        for x in RA.get("/fapi/v1/exchangeInfo", {})["symbols"]:
+            if x["symbol"] in coins:
+                m = {k["filterType"]: k for k in x["filters"]}["MARKET_LOT_SIZE"]
+                LOT[x["symbol"]] = (float(m["stepSize"]), float(m["minQty"]))
+    except Exception as e:
+        print(f"position sizing: could not load Binance lot sizes ({e}); quantities are rounded to 3 decimals")
+
+
+def sizing(sym, entry, stop, usd):
+    """Quantity so that the stop costs about `usd` (before fees), rounded DOWN to Binance's step. Returns a dict for alerts and state."""
+    step, mn = LOT.get(sym, (0.001, 0.001))
+    dec = max(0, len(f"{step:.10f}".rstrip("0").split(".")[1])) if step < 1 else 0
+    raw = usd / abs(entry - stop)
+    qty = (raw // step) * step
+    qty = round(qty, dec)
+    if qty < mn: qty = 0.0
+    risk_usd = qty * abs(entry - stop); value = qty * entry
+    return {"qty": qty, "qty_txt": f"{qty:,.{dec}f}", "coin": sym.replace("USDT", ""), "value": value, "risk_usd": risk_usd,
+            "fees": value * FEE_RT, "usd_per_R": risk_usd, "target_usd": usd}
+
+
+def size_lines(sz):
+    """Alert text for a sizing() result."""
+    if sz["qty"] <= 0:
+        return f"Position size: ${sz['target_usd']:,.0f} risk is below Binance's minimum order for this coin, so skip or use the minimum."
+    return (f"Position size: {sz['qty_txt']} {sz['coin']} (about ${sz['value']:,.0f} position value). "
+            f"If the stop is hit you lose about ${sz['risk_usd']:,.0f} plus ~${sz['fees']:,.0f} fees; every +1R is about +${sz['usd_per_R']:,.0f}. "
+            f"Use leverage only to cover the margin: the loss is set by the size and stop, not the leverage.")
+
+
+def usd(R, pos):
+    """R converted to dollars for an open/closed trade that has a size (trades opened before sizing existed have none)."""
+    u = pos.get("usd_per_R")
+    return f" (about {'+' if R >= 0 else '-'}${abs(R) * u:,.0f})" if u else ""
+
+
 METRIC_ENDPOINTS = {"sum_open_interest": ("/futures/data/openInterestHist", "sumOpenInterest"),
                     "count_toptrader_long_short_ratio": ("/futures/data/topLongShortAccountRatio", "longShortRatio"),
                     "sum_toptrader_long_short_ratio": ("/futures/data/topLongShortPositionRatio", "longShortRatio"),
@@ -221,7 +268,7 @@ def manage(sym, pos, fut, al, out, st):
             R = s * (px / pos["entry"] - 1) / pos["risk_pct"]
             pos.update(exit=float(px), exit_time=str(t + pd.Timedelta(hours=1)), R=float(R - 0.0014 / pos["risk_pct"]))
             al.send(f"{sym} STRATEGY 2 · BREAKOUT TRADE CLOSED ({why}): {'long' if s > 0 else 'short'} from {f(pos['entry'], sym)} exited ~{f(px, sym)} "
-                    f"after {pos['bars']}h. Result about {pos['R']:+.2f}R after fees.")
+                    f"after {pos['bars']}h. Result about {pos['R']:+.2f}R after fees{usd(pos['R'], pos)}.")
             st.setdefault("closed", []).append({**pos, "sym": sym}); st["closed"] = st["closed"][-50:]
             return None
     pos["R_now"] = s * (pos["last"] / pos["entry"] - 1) / pos["risk_pct"]
@@ -231,8 +278,8 @@ def manage(sym, pos, fut, al, out, st):
                f"{'at or above' if s > 0 else 'at or below'} {f(pos['check_px'], sym)} (+{BO_CHECK_R}R)."
                if pos.get("check_at") and pos["bars"] < BO_CHECK_H else "")
         al.send(f"{sym} STRATEGY 2 · MOVE STOP ({'long' if s > 0 else 'short'} from {f(pos['entry'], sym)}): "
-                f"new stop {f(pos['stop'], sym)} (was {f(stop0, sym)}). It now locks in {locked:+.2f}R. "
-                f"Price {f(pos['last'], sym)}, open {pos['R_now']:+.2f}R, held {pos['bars']}h of 72h. No take-profit: the trailing stop is the exit.{chk}")
+                f"new stop {f(pos['stop'], sym)} (was {f(stop0, sym)}). It now locks in {locked:+.2f}R{usd(locked, pos)}. "
+                f"Price {f(pos['last'], sym)}, open {pos['R_now']:+.2f}R{usd(pos['R_now'], pos)}, held {pos['bars']}h of 72h. No take-profit: the trailing stop is the exit.{chk}")
     return pos
 
 
@@ -279,13 +326,15 @@ def bo_step(sym, bundle, st, al, out, rng_state, inputs=None, thr_map=None):
             if not take: continue
             entry = float(D.close.iloc[-1]); atr = float(D.atr.iloc[-1]); stop = entry - side * 1.5 * atr
             same = sum(1 for k, v in st.items() if isinstance(v, dict) and v.get("pos") and v["pos"]["side"] == side)
-            size = "full size (1% risk)" if same == 0 else f"split size: {100 // (1 + same)}% of normal risk ({same} other {'long' if side > 0 else 'short'} open)"
+            size = f"full size (${USD_PER_R:,.0f} per 1R)" if same == 0 else f"split size: {100 // (1 + same)}% of normal risk ({same} other {'long' if side > 0 else 'short'} open)"
+            sz = sizing(sym, entry, stop, USD_PER_R / (1 + same))
             t_in = last + pd.Timedelta(hours=1)
             check_at = t_in + pd.Timedelta(hours=BO_CHECK_H); exit_by = t_in + pd.Timedelta(hours=BO_MAX_H)
             check_px = entry + side * BO_CHECK_R * 1.5 * atr                       # +0.5R in price
             s["pos"] = {"side": side, "entry": entry, "stop": float(stop), "best": entry, "risk_pct": 1.5 * atr / entry, "bars": 0, "stop_moves": 0,
                         "opened": rec["t"], "updated_to": str(last), "setup": e.setup, "score": rec["score"], "last": entry, "R_now": 0.0,
-                        "check_at": str(check_at), "check_px": float(check_px), "exit_by": str(exit_by)}
+                        "check_at": str(check_at), "check_px": float(check_px), "exit_by": str(exit_by),
+                        "qty": sz["qty"], "usd_per_R": sz["usd_per_R"], "value_usd": sz["value"]}
             warn = ""
             rs_ = rng_state.get(sym, {}); r = rs_.get("active"); lb = rs_.get("last_break")
             broke_active = r and pd.Timestamp(r["defined"]) <= last and (entry > r["U"] or entry < r["L"])
@@ -307,7 +356,8 @@ def bo_step(sym, bundle, st, al, out, rng_state, inputs=None, thr_map=None):
                    f"{f(check_px, sym)} (+{BO_CHECK_R}R), close at market (I'll alert you). Otherwise exit at the trailing stop, or at market at "
                    f"{exit_by.tz_convert(SYD):%a %d %b %H:%M} Sydney (72h).\n"
                    f"Filters passed: {passed}.\n"
-                   f"Size: {size}.{warn}")
+                   f"Size: {size}.\n"
+                   f"{size_lines(sz)}{warn}")
             png = out / f"{sym}_signal_{last:%Y%m%d_%H%M}.png"
             try: RA.chart(fut.iloc[-60:], None, sym, png, (last, entry, f"TAKE {'LONG' if side > 0 else 'SHORT'}", "#16a37a" if side > 0 else "#ff6f59"), tf="1h", stop=stop)
             except Exception: png = None
@@ -340,7 +390,7 @@ def mr_step(sym, mr, st, al, out, bst):
         if done:
             sd = done["side"]
             al.send(f"{sym} STRATEGY 1 · MEAN-REVERSION TRADE CLOSED ({done['why']}): {'long' if sd > 0 else 'short'} from {f(done['entry'], sym)} "
-                    f"exited ~{f(done['exit'], sym)} after {done['bars'] / 4:.0f}h. Result about {done['R']:+.2f}R after fees.")
+                    f"exited ~{f(done['exit'], sym)} after {done['bars'] / 4:.0f}h. Result about {done['R']:+.2f}R after fees{usd(done['R'], done)}.")
             st.setdefault("closed", []).append({**done, "sym": sym}); st["closed"] = st["closed"][-50:]
     PDL, PDH, PWL, PWH = MR.levels(df)
     s["levels"] = {"pday": [float(PDH[-1]), float(PDL[-1])], "pweek": [float(PWH[-1]), float(PWL[-1])]}
@@ -395,9 +445,11 @@ def mr_step(sym, mr, st, al, out, bst):
         entry, stop = float(x["entry"]), float(x["stop"]); risk = abs(entry - stop) / entry
         t_in = x["t"] + pd.Timedelta(minutes=15)
         exit_by = t_in + pd.Timedelta(hours=72); check_at = t_in + pd.Timedelta(hours=12)
+        sz = sizing(sym, entry, stop, USD_PER_R * S1_SIZE)
         s["pos"] = {"side": side, "entry": entry, "stop": stop, "risk_pct": risk, "bars": 0, "opened": rec["t"], "exit_by": str(exit_by),
                     "check_at": str(check_at), "updated_to": str(last), "where": rec["where"], "neck": rec["neck"], "score": rec["score"],
-                    "last": entry, "R_now": 0.0, "fng": rec["fng"], "pos_z": rec["pos_z"], "depth": rec["depth"]}
+                    "last": entry, "R_now": 0.0, "fng": rec["fng"], "pos_z": rec["pos_z"], "depth": rec["depth"],
+                    "qty": sz["qty"], "usd_per_R": sz["usd_per_R"], "value_usd": sz["value"]}
         lv = {("PDL", 1): PDL, ("PWL", 1): PWL, ("PDL", -1): PDH, ("PWL", -1): PWH}
         lv_txt = ", ".join(f"{LVL_NAME[side][k]} {f(float(lv[(k, side)][x['e']]), sym)}" for k in x["lvl"].split("+"))
         other = (bst.get(sym) or {}).get("pos")
@@ -420,7 +472,7 @@ def mr_step(sym, mr, st, al, out, bst):
                + f"; {'W' if side > 0 else 'M'} depth {rec['depth']:.1f} ATR (needs more than {MR.MIN_DEPTH_ATR})"
                + (f"; price {'not above the 7-day value area high' if side > 0 else 'not below the 7-day value area low'} {f(wv[2] if side > 0 else wv[0], sym)}"
                   if wv else "; 7-day value area unavailable (value-area rule off)") + ".\n"
-               + f"Size: {MR.RISK}. {mr.get('bt', '')}{warn}")
+               + f"Size: {MR.RISK}: a quarter of a full Strategy 2 trade.\n{size_lines(sz)}\n{mr.get('bt', '')}{warn}")
         png = out / f"{sym}_mr_{last:%Y%m%d_%H%M}.png"
         try: RA.chart(df.iloc[-300:], None, sym, png, (x["t"], entry, f"S1 {'LONG' if side > 0 else 'SHORT'}", "#16a37a" if side > 0 else "#ff6f59"), stop=stop)
         except Exception: png = None
@@ -564,14 +616,17 @@ class Feed(RA.Alerter):
 
 
 def main():
+    global USD_PER_R
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--coins", nargs="+", default=ALL_COINS)
     ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--usd-per-r", type=float, default=USD_PER_R, help="dollars at risk on a full-size Strategy 2 trade (default 1000)")
     ap.add_argument("--zone-alerts", action="store_true")
     ap.add_argument("--tg-token", default=os.getenv("TELEGRAM_TOKEN")); ap.add_argument("--tg-chat", default=os.getenv("TELEGRAM_CHAT_ID"))
     ap.add_argument("--out", default=str(Path.home() / "trading_desk"))
     ap.add_argument("--test-telegram", action="store_true", help="send one test message to Telegram and stop")
     a = ap.parse_args()
+    USD_PER_R = a.usd_per_r
     if a.test_telegram:
         if not (a.tg_token and a.tg_chat):
             print("Telegram is not set up: TELEGRAM_TOKEN and/or TELEGRAM_CHAT_ID are missing in this terminal."); return
@@ -582,6 +637,8 @@ def main():
     import lightgbm as lgb, joblib
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     (out / "index.html").write_text((HERE / "dashboard.html").read_text(encoding="utf-8"), encoding="utf-8")
+    load_lots(a.coins)
+    print(f"Position sizing: ${USD_PER_R:,.0f} per 1R on a full-size Strategy 2 trade, ${USD_PER_R * S1_SIZE:,.0f} on Strategy 1")
     print("Loading models...")
     rmodels = {s: {"booster": lgb.Booster(model_file=str(HERE / f"range_model_{s[:3].lower()}.txt")), **json.load(open(HERE / f"range_model_{s[:3].lower()}.json"))} for s in a.coins if s in S1_COINS}
     bundle = joblib.load(HERE / "breakout_model.joblib")                 # read only: the model file is never changed

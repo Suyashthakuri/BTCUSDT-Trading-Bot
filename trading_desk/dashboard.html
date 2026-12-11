@@ -96,6 +96,7 @@ th{color:var(--mut);font-weight:500}td:first-child,th:first-child{text-align:lef
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const DEC={BTCUSDT:0,ETHUSDT:2,SOLUSDT:2,BNBUSDT:2,XRPUSDT:4,DOGEUSDT:5,LINKUSDT:3,AVAXUSDT:3};
+const SZ=(p,s)=>p.qty?`<dt>Size</dt><dd>${Number(p.qty).toLocaleString("en-US",{maximumFractionDigits:6})} ${UNIT(s)} · 1R ≈ $${Math.round(p.usd_per_R).toLocaleString("en-US")} · now ${(p.R_now||0)>=0?"+":"−"}$${Math.round(Math.abs((p.R_now||0)*p.usd_per_R)).toLocaleString("en-US")}</dd>`:"";
 const S1ON=s=>{const L=(DATA.bo_info||{}).s1_coins;return !L||L.includes(s)};   // Strategy 1 and the range model: BTC/ETH/SOL only
 let DATA=null,coin=new URLSearchParams(location.search).get("coin")||"BTCUSDT",chart=null,cs=null,ds=null,cv=null,lines=[],fitted={};
 const UNIT=s=>s.replace("USDT","");
@@ -270,7 +271,7 @@ function mrCard(){const c=DATA.coins[coin],m=c.mr||{},I=DATA.mr_info||{},p=m.pos
   else if(I.va_rule)h+=`<p class="note neg" style="margin-top:0">7-day value area unavailable: the value-area rule is off until it loads.</p>`;
   if(p){const sd=p.side>0,chk=p.check_at&&p.bars<48;h+=`<div class="go ${sd?"":"s"}"><div class="big ${sd?"pos":"neg"}">${sd?"LONG":"SHORT"} open · ${(p.R_now>=0?"+":"")+(p.R_now||0).toFixed(2)}R</div>
     <dl class="kv"><dt>Setup</dt><dd>${sd?"W":"M"} at ${esc(p.where)}</dd><dt>Entry</dt><dd>${fx(p.entry,coin)}</dd><dt>Stop (fixed)</dt><dd>${fx(p.stop,coin)}</dd>
-    <dt>Last price</dt><dd>${fx(p.last,coin)}</dd><dt>Held</dt><dd>${(p.bars/4).toFixed(1)}h of 72h</dd>
+    <dt>Last price</dt><dd>${fx(p.last,coin)}</dd><dt>Held</dt><dd>${(p.bars/4).toFixed(1)}h of 72h</dd>${SZ(p,coin)}
     ${p.check_at?`<dt>12h check</dt><dd class="wrap">${chk?`${esc(syd(p.check_at))}: close if ${sd?"below":"above"} ${fx(p.entry,coin)} <span class="${(p.R_now||0)>=0?"pos":"neg"}">(now ${(p.R_now||0)>=0?"passing":"failing"})</span>`:"passed"}</dd>`:""}
     <dt>Close at market by</dt><dd>${esc(syd(p.exit_by))}</dd><dt>Opened</dt><dd>${esc(syd(p.opened))}</dd>
     ${p.depth!=null?`<dt>At entry</dt><dd>depth ${p.depth.toFixed(1)} ATR · z ${p.pos_z==null?"n/a":(p.pos_z>=0?"+":"")+p.pos_z.toFixed(1)} · F&amp;G ${p.fng??"n/a"}</dd>`:""}</dl>
@@ -293,7 +294,7 @@ function boCard(){const c=DATA.coins[coin],p=c.pos,I=DATA.bo_info||{},F=c.bo_fil
   if(I.top15===false)h+=`<p class="note neg" style="margin-top:0">The breakout model file is not the one the top-20% thresholds were set for, so the desk is using the model file's own stricter thresholds. Recompute BO_THR in desk.py.</p>`;
   if(p){const sd=p.side>0,chk=p.check_at&&p.bars<ch,ok=(p.R_now||0)>=cr;h+=`<div class="go ${sd?"":"s"}"><div class="big ${sd?"pos":"neg"}">${sd?"LONG":"SHORT"} open · ${(p.R_now>=0?"+":"")+(p.R_now||0).toFixed(2)}R</div>
     <dl class="kv"><dt>Entry</dt><dd>${fx(p.entry,coin)}</dd><dt>Stop now</dt><dd>${fx(p.stop,coin)}</dd><dt>Last price</dt><dd>${fx(p.last,coin)}</dd>
-    <dt>Held</dt><dd>${p.bars}h of 72h max</dd>
+    <dt>Held</dt><dd>${p.bars}h of 72h max</dd>${SZ(p,coin)}
     ${p.check_at?`<dt>24h check</dt><dd class="wrap">${chk?`${esc(syd(p.check_at))}: needs ${sd?"≥":"≤"} ${fx(p.check_px,coin)} (+${cr}R) <span class="${ok?"pos":"neg"}">(now ${ok?"passing":"failing"})</span>`:"passed"}</dd>`:""}
     <dt>Stop moved</dt><dd>${p.stop_moves} times</dd><dt>Opened</dt><dd>${esc(syd(p.opened))}</dd></dl>
     <p class="note">Move your stop to the "stop now" level each hour. Exit at the stop${p.check_at?", at the 24h check if it fails,":""} or after 72h. No fixed target.</p></div>`}
