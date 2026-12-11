@@ -5,7 +5,7 @@ One script watches all three coins and runs a live dashboard you open inside VS 
 - **Strategy 1 · Mean reversion:** a W or M at the previous-day or previous-week level, filtered by its own ML model and four rules (one of them uses the 7-day value area).
 - **Strategy 2 · Breakout:** the ML breakout model plus four filters (one of them uses yesterday's value area) tells you when to take a trade. It gives you the entry, the stop, an hourly trailing stop and a 24h check, and tells you when the trade is closed.
 
-Both strategies use the "recommended" rule set since 10 Dec 2026, plus two value-area rules added the same day. In the Jul 2021–Nov 2026 backtest they took about 2.7 trades a week together, with a combined profit factor of 2.44. Without the value-area rules it was 3.1 a week and 2.22 (see [The rules in use](#the-rules-in-use-since-10-dec-2026)).
+Both strategies use the "recommended" rule set from 10 Dec 2026 and the two value-area rules, and since 11 Dec 2026 "option B": the Fear & Greed filter (both strategies) and Strategy 2's volatility filter are switched off to get about 5 trades a week. In the Jul 2021–Nov 2026 backtest that gave about 5.0 trades a week, a combined profit factor of 1.85 and an average month of +6.7% (before option B: 2.7 a week, 2.44, +5.9%). See [The rules in use](#the-rules-in-use-since-10-dec-2026).
 
 ## Set up (once)
 1. Install **Python 3.11–3.14** (python.org, and tick "Add to PATH"; tested on 3.14) and **VS Code** with the **Python** extension.
@@ -41,11 +41,11 @@ Keep the token out of files, chats and screenshots; anyone who has it can send m
 ## What the alerts mean
 | Alert | What to do |
 |---|---|
-| **STRATEGY 1 · TAKE MEAN-REVERSION LONG/SHORT** | A W at the previous-day or previous-week low (an M at the high for a short) just closed through its neckline, and the model scored it in its top 20%. It also passed the four filters: the pattern is more than 2.5 ATR deep, top-trader accounts are not already leaning the same way (z below 0.5), Fear & Greed allows that side (longs need 35 or more, shorts 65 or less), and the entry is not beyond the 7-day value area (a long not above its high, a short not below its low). Enter at market. The stop shown is just beyond the two lows; it is fixed, so never move it. There is no target. **12h check:** at the time shown, if price is still on the losing side of the entry, close at market (the desk alerts you). Otherwise close at market at the 72-hour time if the stop isn't hit. Use 0.25% risk, and paper-trade it first. |
-| **STRATEGY 1 · SKIPPED LONG/SHORT** | A setup scored well enough, but a filter blocked it: the pattern is shallow (2.5 ATR or less), the crowd is already in (top-trader accounts lean the same way, z 0.5 or more), Fear & Greed (no longs below 35, no shorts above 65), or the entry is beyond the 7-day value area (a long above its high, a short below its low). Nothing to do. |
+| **STRATEGY 1 · TAKE MEAN-REVERSION LONG/SHORT** | A W at the previous-day or previous-week low (an M at the high for a short) just closed through its neckline, and the model scored it in its top 20%. It also passed the three filters: the pattern is more than 2.5 ATR deep, top-trader accounts are not already leaning the same way (z below 0.5), and the entry is not beyond the 7-day value area (a long not above its high, a short not below its low). Enter at market. The stop shown is just beyond the two lows; it is fixed, so never move it. There is no target. **12h check:** at the time shown, if price is still on the losing side of the entry, close at market (the desk alerts you). Otherwise close at market at the 72-hour time if the stop isn't hit. Use 0.25% risk, and paper-trade it first. |
+| **STRATEGY 1 · SKIPPED LONG/SHORT** | A setup scored well enough, but a filter blocked it: the pattern is shallow (2.5 ATR or less), the crowd is already in (top-trader accounts lean the same way, z 0.5 or more), or the entry is beyond the 7-day value area (a long above its high, a short below its low). Nothing to do. |
 | **STRATEGY 1 · MEAN-REVERSION TRADE CLOSED** | The stop was hit, the 12h check failed, or 72 hours passed. The alert gives the result in R. |
 | **STRATEGY 2 · TAKE BREAKOUT LONG/SHORT** | Enter at market. Place the stop shown, which is 1.5 × ATR away. There is no fixed target. **24h check:** at the time shown, if the trade is not at least +0.5R (the alert gives the price), close at market; the desk alerts you. |
-| **STRATEGY 2 · SKIPPED BREAKOUT LONG/SHORT** | A breakout scored in the coin's top 15%, but a filter blocked it: the coin moved 10% or more against the trade over 30 days, hourly volatility is 1.2 × its 90-day norm or more, Fear & Greed (no longs below 35, no shorts above 65), or price hasn't closed outside yesterday's value area (longs need a close above its high, shorts a close below its low). Nothing to do. |
+| **STRATEGY 2 · SKIPPED BREAKOUT LONG/SHORT** | A breakout scored in the coin's top 15%, but a filter blocked it: the coin moved 10% or more against the trade over 30 days, or price hasn't closed outside yesterday's value area (longs need a close above its high, shorts a close below its low). Nothing to do. |
 | **STRATEGY 2 · MOVE STOP** (alert, at most once an hour) | Move your exchange stop to the new level. It trails 5 × ATR behind the best price. There is no take-profit: the trailing stop is the exit. |
 | **STRATEGY 2 · BREAKOUT TRADE CLOSED** | The stop was hit, the 24h check failed, or 72 hours passed. The alert gives the result in R. |
 | **RANGE DEFINED** | You can fade the buy or sell zones, but only with order-flow confirmation. Stops go 25% of the width outside the range. |
@@ -86,6 +86,24 @@ Notes:
 ## The rules in use (since 10 Dec 2026)
 Both strategies run the "recommended" rule set from the 10 Dec 2026 research, plus the two value-area rules added the same day. The ML models are unchanged; the rules decide which of their signals to take and when to get out.
 
+**Option B (since 11 Dec 2026), chosen to get about 5 trades a week:** the Fear & Greed filter is off in both strategies and the volatility filter is off in Strategy 2. Both are still shown on the dashboard and in alerts, for information. Switch them back on with `FNG_GATE = True` in `mr_lib.py` and `BO_VOL_GATE = BO_FNG_GATE = True` in `desk.py`.
+
+| Jul 2021–Nov 2026 backtest (S1 at 0.25% risk, S2 at 1%) | Before option B (10 Dec 2026) | **Current: option B** |
+|---|---|---|
+| Trades a week | 2.7 (S1 1.1, S2 1.6) | **5.05 (S1 2.1, S2 3.1)** |
+| Profit factor, combined / S1 / S2 | 2.45 / 2.21 / 2.59 | **1.85 / 1.55 / 1.96** |
+| Average month (2021–24 / 2025–26) | +5.9% (+5.1% / +7.5%) | **+6.7% (+7.0% / +6.1%)** |
+| Median month | +3.6% | **+4.7%** |
+| Worst month / worst drawdown | −6.9% / −9.6% | **−13.5% / −13.5%** |
+| Months in profit | 74% | **78%** |
+| 2026 to 6 Dec | 113 trades, +83.5% | 251 trades, +69.5% |
+
+- Each trade is weaker (lower profit factor) and bad months are about twice as deep; more trades make up for it in the average month. 2026 alone would have made less with option B.
+- Strategy 1 without the gate earns slightly less in total (+189R against +215R) with a deeper worst drawdown (−30R against −12R); it is there for trade count. Strategy 2 earns more (+530R against +443R).
+- Option B was picked from about 10,000 filter combinations tested on the same data, so expect less live.
+
+The table below is the history before option B:
+
 | Both strategies together, Jul 2021–Nov 2026 backtest (S1 at 0.25% risk, S2 at 1%) | Old rules | Recommended rules | Current: recommended + value-area rules |
 |---|---|---|---|
 | Trades a week | 5.5 | 3.1 | 2.7 |
@@ -99,24 +117,26 @@ Both strategies run the "recommended" rule set from the 10 Dec 2026 research, pl
 - **What the value-area rules changed:** a higher profit factor, a smaller worst month and drawdown, and about the same profit with fewer trades. They don't add profit; they cut trades that did worse.
 - **2026 so far (to 6 Dec) with the current rules:** 113 trades (40 Strategy 1, 73 Strategy 2), about 2.3 a week. Profit factor 2.92, +137.5R, or +83.5% of the account before compounding. The recommended rules without the value-area rules made a little more in 2026: 129 trades, +145.5R, +90.2%.
 - **Be careful with these numbers:** the filters and thresholds were chosen after looking at the same 2021–26 data, so expect less live. A cluster of big winners in August 2026 lifts every version. Funding payments are not included.
-- **Current market (10 Dec 2026):** after a 30–35% fall in a month, almost everything is blocked. Fear & Greed is 5, which blocks all longs on both strategies. Volatility is 1.6–2.5 × normal, which blocks all Strategy 2 breakouts. Top traders are already short, which blocks Strategy 1 shorts. Expect few or no trades until things calm down; in the backtest, trades in these conditions did poorly.
+- **Market on 10 Dec 2026 (before option B):** after a 30–35% fall in a month, Fear & Greed (5) blocked all longs and volatility (1.6–2.5 × normal) blocked all Strategy 2 breakouts. With option B those two no longer block; the trend filter still blocks Strategy 2 longs after a fall like that.
 - The old files are kept in `..\backups\trading_desk_2026-12-10_before_new_rules\`. Full research notes: `..\research_notes\ML upgrades for both strategies\own_model_experiments.md`.
 
 ## How good Strategy 2 is (breakout)
 **Rules:**
 - **Entry:** a 1h close beyond the 24h, 3-day, 7-day, previous-day, previous-week or Asia high/low.
 - **Model score:** must be in the coin's top 15%. The thresholds are BTC 0.295, ETH 0.301 and SOL 0.284; the model file's own thresholds (top 7%) are no longer used.
-- **Filters**, all four must pass:
+- **Filters**, both must pass:
   - **Trend:** skip if the coin has moved 10% or more against the trade over the last 30 days.
-  - **Volatility:** skip if hourly ATR as a % of price is 1.2 × or more its median over the previous 90 days.
-  - **Fear & Greed** (yesterday's print): no longs below 35, no shorts above 65.
+  - **Volatility:** shown for information only since 11 Dec 2026 (option B). Before that: skip if hourly ATR as a % of price is 1.2 × or more its median over the previous 90 days.
+  - **Fear & Greed:** shown for information only since 11 Dec 2026 (option B). Before that: no longs below 35, no shorts above 65.
   - **Value area:** a long needs the hourly close above yesterday's value-area high, a short a close below its low. Yesterday is the previous UTC day, from a 24-row profile of 1-minute bars. If the desk can't get the bars, this rule is off and the alert says so.
 - **Stop:** 1.5 × ATR, then a trailing stop 5 × ATR behind the best price.
 - **24h check:** at the 24th hourly close, close the trade if it isn't at least +0.5R.
 - **Maximum hold:** 72 hours.
 - **Size:** 1% risk, split if another trade in the same direction is open.
 
-| Strategy 2, Jul 2021–Nov 2026 | Old rules | Recommended rules | Current: + value-area rule |
+**Current, option B (since 11 Dec 2026):** 872 trades (3.1 a week), profit factor 1.96 (2021–24 1.99, 2025–26 1.93), win rate 35%, average win +3.5R / loss −1.0R, +530R, worst drawdown −22R. The table is the history before option B.
+
+| Strategy 2, Jul 2021–Nov 2026 | Old rules | Recommended rules | + value-area rule (10 Dec 2026) |
 |---|---|---|---|
 | Trades | 664 (2.3 a week) | 509 (1.8 a week) | 451 (1.6 a week) |
 | Profit factor | 1.84 | 2.39 | 2.59 |
@@ -149,17 +169,19 @@ This version drops three inputs that need 84 days of positioning history, becaus
 **Rules:**
 - **Setup:** a W at the previous-day or previous-week low (an M at the high), entered on the 15m close through the neckline.
 - **Model score:** must be in its top 20%.
-- **Filters**, all four must pass:
+- **Filters**, all three must pass:
   - **Depth:** skip if the pattern is 2.5 ATR deep or less.
   - **Crowding:** skip if top-trader accounts lean the same way as the trade by z 0.5 or more against their 30-day norm. If positioning data is missing, the trade passes.
-  - **Fear & Greed:** no longs below 35, no shorts above 65.
+  - **Fear & Greed:** shown for information only since 11 Dec 2026 (option B). Before that: no longs below 35, no shorts above 65.
   - **Value area:** skip a long whose entry is above the value-area high of the 7 full UTC days before the setup's day, and a short whose entry is below that value area's low. If the data is missing, the trade passes.
 - **Stop:** fixed, just beyond the lows. There is no target.
 - **12h check:** close the trade if it is still below the entry.
 - **Exit:** after 72 hours if nothing else has closed it.
 - **Size:** 0.25% risk.
 
-| Measure | Current rules (since 10 Dec 2026, with the value-area rule) | Recommended rules without it | Previous rules (Fear & Greed 25/75, positioning as a paper flag) | Original (72h hold, no gate) |
+**Current, option B (since 11 Dec 2026):** 648 trades (2.1 a week), profit factor 1.54 (2021–24 1.52, 2025–26 1.60), win rate 31%, average win +2.7R / loss −0.8R, +189R, worst drawdown −30R, by year 2021 +28R, 2022 +27R, 2023 +43R, 2024 +32R, 2025 +37R, 2026 +21R. The table is the history before option B.
+
+| Measure | Rules of 10 Dec 2026 (with the value-area rule) | Recommended rules without it | Previous rules (Fear & Greed 25/75, positioning as a paper flag) | Original (72h hold, no gate) |
 |---|---|---|---|---|
 | Trades | 350 (about 1.1 a week) | 426 (about 1.4 a week) | 990 (about 3.2 a week) | 875 |
 | Profit factor | 2.20 | 1.95 | 1.27 | 1.13 |

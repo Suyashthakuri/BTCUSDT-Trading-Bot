@@ -11,8 +11,8 @@ Rules (the "recommended" set, switched on 10 Dec 2026):
   depth     skip shallow patterns: the W/M height D must be MORE than 2.5 ATR.
   crowding  POSITIONING: Binance top-trader ACCOUNT long/short ratio vs its 30-day norm (z-score of the log ratio).
             Skip if it leans WITH the trade by 0.5 or more (z x side >= 0.5): the crowd is already in. Missing data passes.
-  regime    FEAR & GREED gate (alternative.me, yesterday's daily print): no longs while it is below 35,
-            no shorts while it is above 65. In the backtest it behaved as a trend label, not a contrarian signal.
+  regime    FEAR & GREED: shown for information only since 11 Dec 2026 ("option B", chosen for about 5 trades a week across
+            both strategies). Until then: no longs below 35, no shorts above 65 (FNG_GATE = True switches that back on).
   value     7-DAY VALUE AREA (volume profile of the 7 full UTC days before the setup's day, vp_lib.week_va; added 10 Dec 2026):
             skip a long when the entry is above that value area's high (VAH), a short when it is below its low (VAL).
             Those trades lost in the backtest (profit factor 0.70). No value area (data problem) passes.
@@ -22,8 +22,9 @@ Rules (the "recommended" set, switched on 10 Dec 2026):
   size      0.25% account risk (paper-trade first), one Strategy 1 trade per coin at a time (the coin is free again as soon as a trade closes).
 ATR = mean true range of the last 56 15m bars (14h). Previous week = Monday 00:00 to Sunday 24:00 UTC.
 Model walk-forward (out-of-sample 2021-2026, 72h exit, no filters): written by train_mr.py into mr_model.json ("walk_forward").
-These rules on the walk-forward trades: backtest_rules.py -> mr_model.json "rules_backtest". 10 Dec 2026, with the value-area rule:
-350 trades (about 1.1 a week), profit factor 2.20 (2021-24 2.21, 2025-26 2.19), +215R. Without it: 426 trades, profit factor 1.95, +204R.
+These rules on the walk-forward trades: backtest_rules.py -> mr_model.json "rules_backtest". 11 Dec 2026, option B (no Fear & Greed gate):
+648 trades (about 2.1 a week), profit factor 1.54 (2021-24 1.52, 2025-26 1.60), +189R, worst drawdown -30R.
+With the 35/65 gate (10 Dec 2026): 350 trades (1.1 a week), profit factor 2.20 (2.21 / 2.19), +215R, worst drawdown -12R.
 The previous rules (Fear & Greed 25/75, positioning as a paper flag, no depth rule): 989 trades, PF 1.29, worst drawdown -41R.
 The depth, positioning, 35/65 and value-area rules were chosen after looking at the 2021-26 data, so expect less live. Paper-trade it.
 """
@@ -35,7 +36,8 @@ import requests
 HOLD_BARS = 288           # 72h of 15m bars
 TIME_STOP_BARS = 48       # 12h: exit if the trade is below entry at this 15m close
 TIME_STOP_MIN_R = 0.0
-FNG_MIN_LONG, FNG_MAX_SHORT = 35, 65     # no longs below 35, no shorts above 65 (yesterday's Fear & Greed print)
+FNG_GATE = False          # option B (11 Dec 2026): Fear & Greed no longer blocks trades; True = old gate below
+FNG_MIN_LONG, FNG_MAX_SHORT = 35, 65     # used only when FNG_GATE is on: no longs below 35, no shorts above 65 (yesterday's print)
 POS_MAX_Z = 0.5           # skip when top-trader accounts lean WITH the trade by this z-score or more (vs their 30-day norm)
 MIN_DEPTH_ATR = 2.5       # skip when the W/M height (neckline to the lower low) is this many ATR or less
 COST = 0.001              # 0.1% of price per round trip
@@ -76,7 +78,7 @@ def fear_greed():
 
 def fng_block(side, fng):
     """Reason text if the Fear & Greed gate blocks this side, else None."""
-    if not fng: return None
+    if not FNG_GATE or not fng: return None
     if side == 1 and fng["value"] < FNG_MIN_LONG: return f"Fear & Greed {fng['value']} ({fng['class']}) is below {FNG_MIN_LONG}: no longs"
     if side == -1 and fng["value"] > FNG_MAX_SHORT: return f"Fear & Greed {fng['value']} ({fng['class']}) is above {FNG_MAX_SHORT}: no shorts"
     return None

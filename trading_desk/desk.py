@@ -7,17 +7,17 @@ What it does (runs every 15 minutes, models run at each hour close). Three thing
   2 STRATEGY 1 - MEAN REVERSION (mr_lib.py, mr_model.txt): at each 15m close, a W at the previous-day / previous-week low
              (or an M at the high) whose neckline just broke, scored by its own ML model (top 20%). Skipped when the pattern
              is 2.5 ATR deep or less, when top-trader accounts already lean the same way (z >= 0.5 vs 30 days), for longs
-             when yesterday's Fear & Greed < 35 (shorts when > 65), and for longs above the 7-day value area high (shorts
-             below its low). Fixed stop beyond the lows, no target, out at 12h if still below entry, else exit after 72h.
+             for longs above the 7-day value area high (shorts below its low). (Fear & Greed is shown, no longer a filter.) Fixed stop beyond the lows, no target, out at 12h if still below entry, else exit after 72h.
              Paper-trade first, 0.25% risk.
   3 STRATEGY 2 - BREAKOUTS   the ML breakout strategy: at each 1h close it checks for a fresh break of the 24h / 3-day / 7-day,
              previous-day, previous-week or Asia high/low and scores it. When the score is in the coin's top 15% and the
-             filters pass (30-day move not 10%+ against the trade, hourly volatility below 1.2x its 90-day norm, Fear & Greed
-             35/65 gate, price already outside yesterday's value area in the breakout direction) it tells you to TAKE THE TRADE:
+             filters pass (30-day move not 10%+ against the trade, price already outside yesterday's value area in the breakout
+             direction; volatility and Fear & Greed are shown but no longer block) it tells you to TAKE THE TRADE:
              side, entry, stop (1.5 x ATR), trailing stop (5 x ATR, updated hourly), a 24h check (out unless +0.5R) and max
              hold 72h. It then follows the trade and tells you when it's closed and the result in R.
-  Rules switched on 10 Dec 2026 (the "recommended" set), plus the two value-area rules added the same day: backtest 2021-26 about
-  2.7 trades a week, profit factor 2.44 combined (without the value-area rules: 3.1 a week, 2.22).
+  Rules: the 10 Dec 2026 "recommended" set + the two value-area rules, then "option B" (11 Dec 2026): the Fear & Greed gate (both
+  strategies) and Strategy 2's volatility filter switched off for more trades. Backtest Jul 2021 - Nov 2026: about 5.0 trades a week,
+  profit factor 1.85 combined, average month +6.7%, worst month -13.5% (before option B: 2.7 a week, profit factor 2.45, +5.9%, -6.9%).
   DASHBOARD  http://localhost:8765  - open it in VS Code: Ctrl+Shift+P -> "Simple Browser: Show" -> paste the address.
              The chart can also show a volume profile (visible range or daily) from Binance 1-minute futures volume.
              The two value-area rules use the same method (vp_lib.py) on the same bars.
@@ -119,13 +119,15 @@ BO_THR_FOR = "2026-12-06 16:00:00+00:00"     # the breakout model these threshol
 BO_TREND_MIN = -0.10                         # skip if the coin moved 10% or more AGAINST the trade over the last 30 days (720 1h closes)
 BO_VOL_MAX = 1.2                             # skip if hourly ATR/price is 1.2x or more its median of the previous 90 days (2,160 1h bars)
 BO_FNG_MIN_LONG, BO_FNG_MAX_SHORT = 35, 65   # yesterday's Fear & Greed print: no longs below 35, no shorts above 65
+BO_VOL_GATE = BO_FNG_GATE = False            # option B (11 Dec 2026): both filters above shown for information only; True = block again
 BO_CHECK_H, BO_CHECK_R = 24, 0.5             # at the 24th hourly close after entry, exit if the trade is below +0.5R (before fees)
 BO_MAX_H = 72
 # Value-area rule (added 10 Dec 2026): take a breakout only if the signal close is already outside YESTERDAY's value area (UTC day,
 # 24 rows, 70%; vp_lib.day_va) in the breakout direction: a long above its VAH, a short below its VAL. No value area -> rule off.
 # Backtest without it: 509 trades, PF 2.39 (2021-24 2.16, 2025-26 2.71), +442R. Breakouts it skips had PF about 1.8.
-BO_STATS = {"period": "Jul 2021 - Nov 2026", "trades": 451, "per_week": 1.6, "profit_factor": 2.59, "pf_2021_24": 2.25, "pf_2025_26": 3.12,
-            "win_rate": 0.373, "avg_win_R": 4.29, "avg_loss_R": -0.98, "total_R": 443, "max_drawdown_R": -15}
+# Option B (no volatility / Fear & Greed filters). Before it: 451 trades, 1.6 a week, PF 2.59 (2.25 / 3.12), +443R, worst drawdown -15R.
+BO_STATS = {"period": "Jul 2021 - Nov 2026", "trades": 872, "per_week": 3.1, "profit_factor": 1.96, "pf_2021_24": 1.99, "pf_2025_26": 1.93,
+            "win_rate": 0.35, "avg_win_R": 3.54, "avg_loss_R": -0.97, "total_R": 530, "max_drawdown_R": -22}
 
 
 def bo_thresholds(bundle):
@@ -155,11 +157,11 @@ def bo_blocks(side, flt, fng):
     out = {}
     if r * side <= BO_TREND_MIN:
         out["trend"] = f"the coin is {r:+.1%} over the last 30 days, 10% or more against a {'long' if side > 0 else 'short'}"
-    if v >= BO_VOL_MAX:
+    if BO_VOL_GATE and v >= BO_VOL_MAX:
         out["volatility"] = f"hourly volatility is {v:.2f}x its 90-day norm (limit {BO_VOL_MAX}x)"
-    if fng and side == 1 and fng["value"] < BO_FNG_MIN_LONG:
+    if BO_FNG_GATE and fng and side == 1 and fng["value"] < BO_FNG_MIN_LONG:
         out["F&G"] = f"Fear & Greed {fng['value']} ({fng['class']}) is below {BO_FNG_MIN_LONG}: no longs"
-    if fng and side == -1 and fng["value"] > BO_FNG_MAX_SHORT:
+    if BO_FNG_GATE and fng and side == -1 and fng["value"] > BO_FNG_MAX_SHORT:
         out["F&G"] = f"Fear & Greed {fng['value']} ({fng['class']}) is above {BO_FNG_MAX_SHORT}: no shorts"
     y, p, sym = flt.get("y_va"), flt.get("price"), flt.get("sym")
     if y and p is not None and sym:                                 # value-area rule; no value area = rule off
@@ -259,7 +261,7 @@ def bo_step(sym, bundle, st, al, out, rng_state, inputs=None, thr_map=None):
             if ok and why and s["pos"] is None:      # tell the user once, so a skipped breakout isn't a mystery
                 al.send(f"{sym} STRATEGY 2 · SKIPPED BREAKOUT {'LONG' if side > 0 else 'SHORT'} (no trade, nothing to do): {rec['what']} and the ML score "
                         f"{e.score:.2f} cleared the threshold {thr:.2f}, but {rec['why_not']}. In the backtest, breakouts skipped by these filters "
-                        f"did worse (profit factor about 1.1-1.8, against 2.6 for the ones kept).")
+                        f"did worse than the ones kept.")
             if not take: continue
             entry = float(D.close.iloc[-1]); atr = float(D.atr.iloc[-1]); stop = entry - side * 1.5 * atr
             same = sum(1 for k, v in st.items() if isinstance(v, dict) and v.get("pos") and v["pos"]["side"] == side)
@@ -277,8 +279,8 @@ def bo_step(sym, bundle, st, al, out, rng_state, inputs=None, thr_map=None):
             age = (pd.Timestamp.now(tz="UTC") - t_in).total_seconds() / 60
             if age > 10: warn += f"\nNote: this signal is from the {t_in.tz_convert(SYD):%H:%M} Sydney close, {age:.0f} min ago. Check price hasn't run away from the entry."
             y = flt.get("y_va")
-            passed = (f"30-day move {flt['ret30d']:+.1%}, volatility {flt['vol_ratio']:.2f}x its 90-day norm, "
-                      + (f"Fear & Greed (yesterday) {fng['value']} ({fng['class']})" if fng else "Fear & Greed unavailable (gate off)")
+            passed = (f"30-day move {flt['ret30d']:+.1%}, volatility {flt['vol_ratio']:.2f}x its 90-day norm (information only), "
+                      + (f"Fear & Greed (yesterday, information only) {fng['value']} ({fng['class']})" if fng else "Fear & Greed unavailable")
                       + (f", price {'above' if side > 0 else 'below'} yesterday's value area ({f(y[0], sym)}-{f(y[2], sym)})" if y
                          else ", yesterday's value area unavailable (value-area rule off)"))
             txt = (f"{sym} STRATEGY 2 · TAKE BREAKOUT {'LONG' if side > 0 else 'SHORT'} now (ML score {e.score:.2f}, threshold {thr:.2f})\n"
@@ -572,6 +574,7 @@ def main():
     print("Strategy 2 thresholds (" + ("top 15% of scores" if top15 else "model file's own, top ~7%") + "): "
           + ", ".join(f"{k[:3]} {v:.3f}" for k, v in bo_thr.items()))
     bo_info = {"thr": bo_thr, "top15": top15, "stats": BO_STATS, "trend_min": BO_TREND_MIN, "vol_max": BO_VOL_MAX,
+               "vol_gate": BO_VOL_GATE, "fng_gate": BO_FNG_GATE,
                "fng_min_long": BO_FNG_MIN_LONG, "fng_max_short": BO_FNG_MAX_SHORT, "check_h": BO_CHECK_H, "check_r": BO_CHECK_R, "max_h": BO_MAX_H,
                "va_rule": True}
     mr = None
@@ -580,7 +583,7 @@ def main():
         bt = mj.get("rules_backtest") or mj.get("walk_forward")          # rules_backtest = the live rules (backtest_rules.py)
         mr = {"booster": lgb.Booster(model_file=str(HERE / "mr_model.txt")), "thr": mj["thr"], "bt": MR.backtest_text(bt)}
         mr_info = {"thr": mj["thr"], "trained_to": mj["trained_to"], "stats": bt, "risk": MR.RISK, "fng_min_long": MR.FNG_MIN_LONG,
-                   "fng_max_short": MR.FNG_MAX_SHORT, "pos_max_z": MR.POS_MAX_Z, "min_depth": MR.MIN_DEPTH_ATR, "va_rule": True}
+                   "fng_max_short": MR.FNG_MAX_SHORT, "fng_gate": MR.FNG_GATE, "pos_max_z": MR.POS_MAX_Z, "min_depth": MR.MIN_DEPTH_ATR, "va_rule": True}
     except Exception as e:
         mr_info = {"error": f"Strategy 1 model not loaded ({e}). Run: py train_mr.py"}
         print(mr_info["error"])

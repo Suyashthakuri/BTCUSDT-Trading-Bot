@@ -8,7 +8,7 @@ Rules simulated (same as mr_lib.manage + mr_lib.blocks as used in desk.py):
   depth     skip if the W/M is MIN_DEPTH_ATR (2.5) ATR deep or less
   crowding  skip if Binance top-trader accounts lean with the trade: z-score of the log top-trader account long/short ratio
             vs its own 30 days (5m data, usable 5 minutes after its stamp) x side >= POS_MAX_Z (0.5). Missing data passes.
-  gate      skip longs if yesterday's Fear & Greed < 35, shorts if > 65 (alternative.me history)
+  gate      only if mr_lib.FNG_GATE is on (off since 11 Dec 2026, option B): skip longs if yesterday's Fear & Greed < 35, shorts if > 65
   value     skip longs whose entry is above the value-area high, shorts whose entry is below the value-area low, of the
             7 full UTC days before the setup's day (vp_lib.week_va: the same code desk.py runs live). Missing data passes.
             History: 1-minute bars for BTC; the ETH/SOL history files hold 5-minute bars (live uses 1-minute bars).
@@ -79,7 +79,7 @@ def main():
         z["tc"] = z.tc.astype(g.tc.dtype)
         parts.append(pd.merge_asof(g.sort_values("tc"), z, on="tc", direction="backward", tolerance=pd.Timedelta("1h")))
     S = pd.concat(parts).sort_values("t").reset_index(drop=True)
-    gate = ((S.side == 1) & (S.fng < M.FNG_MIN_LONG)) | ((S.side == -1) & (S.fng > M.FNG_MAX_SHORT))
+    gate = (((S.side == 1) & (S.fng < M.FNG_MIN_LONG)) | ((S.side == -1) & (S.fng > M.FNG_MAX_SHORT))) & M.FNG_GATE
     crowded = S.pos_z * S.side >= M.POS_MAX_Z                                       # missing positioning -> NaN -> passes
     shallow = S.D_atr <= M.MIN_DEPTH_ATR
     S["va_pos"] = week_va_pos(S)
@@ -107,7 +107,7 @@ def main():
                  per_week=round(len(D) / ((D.t.max() - pd.Timestamp("2021-01-01", tz="UTC")).days / 7), 2),
                  pf_2021_24=pf(yr <= 2024), pf_2025_26=pf(yr >= 2025),
                  rules=(f"model top 20% + W/M depth > {M.MIN_DEPTH_ATR} ATR + skip crowded positioning (top-trader z x side >= {M.POS_MAX_Z}) + "
-                        f"Fear & Greed gate ({M.FNG_MIN_LONG}/{M.FNG_MAX_SHORT}, yesterday's print) + skip longs above / shorts below the 7-day value area + "
+                        + (f"Fear & Greed gate ({M.FNG_MIN_LONG}/{M.FNG_MAX_SHORT}, yesterday's print) + " if M.FNG_GATE else "no Fear & Greed gate (option B) + ") + f"skip longs above / shorts below the 7-day value area + "
                         f"12h time stop + 72h exit, coin free on exit, 0.1% costs"),
                  note="Filters chosen after looking at 2021-26 results: expect less live. Paper-trade first.")
     mj = json.load(open(HERE / "mr_model.json")); mj["rules_backtest"] = stats
